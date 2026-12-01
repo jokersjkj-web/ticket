@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>票据管家 · 简易发票管理系统</title>
+    <link rel="stylesheet" href="./assets/styles.css">
+</head>
+<body>
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- 登录 / 注册视图 -->
+    <main id="auth-view" class="auth-shell hidden">
+        <section class="auth-card">
+            <div class="brand-header">
+                <div class="brand-mark">票</div>
+                <div>
+                    <h1>票据管家</h1>
+                    <p>个人发票台账 · 支持总额度分次核销与云端同步</p>
+                </div>
+            </div>
+
+            <div class="auth-tabs" role="tablist">
+                <button type="button" class="auth-tab active" data-auth-tab="login">登录</button>
+                <button type="button" class="auth-tab" data-auth-tab="register">注册账号</button>
+            </div>
+
+            <form id="login-form" class="form-stack">
+                <label class="field">
+                    <span>用户名</span>
+                    <input type="text" name="username" placeholder="请输入用户名" required autocomplete="username">
+                </label>
+                <label class="field">
+                    <span>密码</span>
+                    <input type="password" name="password" placeholder="请输入密码" required autocomplete="current-password">
+                </label>
+                <button type="submit" class="btn btn-primary btn-block">登录</button>
+            </form>
+
+            <form id="register-form" class="form-stack hidden">
+                <label class="field">
+                    <span>用户名</span>
+                    <input type="text" name="username" placeholder="3-32位字母、数字或 _ . -" required minlength="3" maxlength="32" autocomplete="username">
+                </label>
+                <label class="field">
+                    <span>昵称（可选）</span>
+                    <input type="text" name="nickname" placeholder="例如：小明" maxlength="32">
+                </label>
+                <label class="field">
+                    <span>密码</span>
+                    <input type="password" name="password" placeholder="至少 6 位密码" required minlength="6" maxlength="64" autocomplete="new-password">
+                </label>
+                <button type="submit" class="btn btn-primary btn-block">注册并进入</button>
+            </form>
+        </section>
+    </main>
+
+    <!-- 主工作台 -->
+    <div id="app-view" class="app-shell hidden">
+        <header class="topbar">
+            <div class="topbar-inner">
+                <div class="topbar-brand">
+                    <div class="brand-mark small">票</div>
+                    <div>
+                        <div class="brand-title">票据管家</div>
+                        <div class="brand-sub">简易发票额度管理系统</div>
+                    </div>
+                </div>
+                <div class="topbar-actions">
+                    <span id="user-badge" class="user-badge"></span>
+                    <button type="button" id="btn-new-invoice" class="btn btn-primary">+ 录入发票</button>
+                    <button type="button" id="btn-logout" class="btn btn-ghost">退出</button>
+                </div>
+            </div>
+        </header>
+
+        <main class="main-container">
+            <!-- 汇总指标 -->
+            <section class="summary-grid" aria-label="额度统计">
+                <article class="stat-card">
+                    <div class="stat-label">发票总额度</div>
+                    <div id="stat-total-amount" class="stat-value">¥0.00</div>
+                    <div id="stat-total-count" class="stat-meta">共 0 张发票</div>
+                </article>
+                <article class="stat-card stat-card-accent">
+                    <div class="stat-label">剩余可用额度</div>
+                    <div id="stat-remaining-amount" class="stat-value">¥0.00</div>
+                    <div id="stat-remaining-meta" class="stat-meta">可继续分次核销</div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-label">已使用额度</div>
+                    <div id="stat-used-amount" class="stat-value">¥0.00</div>
+                    <div id="stat-usage-rate" class="stat-meta">使用率 0%</div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-label">状态分布</div>
+                    <div class="status-pills">
+                        <span class="pill pill-unused">未用 <strong id="stat-unused-count">0</strong></span>
+                        <span class="pill pill-partial">部分 <strong id="stat-partial-count">0</strong></span>
+                        <span class="pill pill-used">用完 <strong id="stat-used-count">0</strong></span>
+                    </div>
+                </article>
+            </section>
+
+            <!-- 筛选栏 -->
+            <section class="toolbar">
+                <div class="search-box">
+                    <input type="search" id="filter-keyword" placeholder="搜索发票名称、发票号、开票方或备注...">
+                </div>
+                <div class="filter-group">
+                    <select id="filter-category" aria-label="按分类筛选">
+                        <option value="">全部分类</option>
+                        <option value="交通">交通</option>
+                        <option value="餐饮">餐饮</option>
+                        <option value="住宿">住宿</option>
+                        <option value="办公">办公</option>
+                        <option value="数码">数码</option>
+                        <option value="其他">其他</option>
+                    </select>
+                    <select id="filter-status" aria-label="按状态筛选">
+                        <option value="">全部状态</option>
+                        <option value="UNUSED">未使用</option>
+                        <option value="PARTIAL">部分使用</option>
+                        <option value="USED">已用完</option>
+                    </select>
+                    <button type="button" id="btn-reset-filter" class="btn btn-ghost">重置</button>
+                </div>
+            </section>
+
+            <!-- 发票列表 -->
+            <section id="invoice-list" class="invoice-list" aria-label="发票列表"></section>
+        </main>
+    </div>
+
+    <!-- 新增 / 编辑发票弹窗 -->
+    <div id="invoice-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="invoice-modal-title">
+        <div class="modal-panel">
+            <div class="modal-header">
+                <h2 id="invoice-modal-title">录入发票</h2>
+                <button type="button" class="icon-btn" data-close-modal="invoice-modal" aria-label="关闭">&times;</button>
+            </div>
+            <form id="invoice-form" class="form-stack">
+                <input type="hidden" name="id">
+                <div class="form-grid">
+                    <label class="field">
+                        <span>发票名称 / 抬头 *</span>
+                        <input type="text" name="title" placeholder="例如：上海出差高铁票" required maxlength="120">
+                    </label>
+                    <label class="field">
+                        <span>发票号码 *</span>
+                        <input type="text" name="invoiceNo" placeholder="例如：26312000000123456789" required maxlength="64">
+                    </label>
+                </div>
+                <div class="form-grid">
+                    <label class="field">
+                        <span>总额度（元）*</span>
+                        <input type="number" name="amount" step="0.01" min="0.01" placeholder="0.00" required>
+                    </label>
+                    <label class="field">
+                        <span>开票日期 *</span>
+                        <input type="date" name="invoiceDate" required>
+                    </label>
+                </div>
+                <div class="form-grid">
+                    <label class="field">
+                        <span>分类 *</span>
+                        <select name="category" required>
+                            <option value="交通">交通</option>
+                            <option value="餐饮">餐饮</option>
+                            <option value="住宿">住宿</option>
+                            <option value="办公">办公</option>
+                            <option value="数码">数码</option>
+                            <option value="其他">其他</option>
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>开票方（可选）</span>
+                        <input type="text" name="sellerName" placeholder="例如：中国铁路 / 京东" maxlength="120">
+                    </label>
+                </div>
+                <label class="field">
+                    <span>备注（可选）</span>
+                    <textarea name="remark" rows="2" placeholder="用途说明、项目名称等" maxlength="500"></textarea>
+                </label>
+                <div class="field">
+                    <span>发票图片（可选，支持 JPG / PNG / WebP，最大 3MB）</span>
+                    <div class="image-upload-box">
+                        <input type="file" id="invoice-image-input" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden">
+                        <div id="invoice-image-empty" class="image-upload-empty">
+                            <button type="button" id="btn-pick-image" class="btn btn-xs btn-ghost">选择图片</button>
+                            <span class="upload-hint">可上传电子发票截图或拍照，大图将自动压缩</span>
+                        </div>
+                        <div id="invoice-image-preview-wrap" class="image-preview-wrap hidden">
+                            <img id="invoice-image-preview" class="image-preview-thumb" alt="发票预览">
+                            <div class="image-preview-actions">
+                                <span id="invoice-image-name" class="upload-hint"></span>
+                                <div class="image-preview-btns">
+                                    <button type="button" id="btn-replace-image" class="btn btn-xs btn-ghost">更换图片</button>
+                                    <button type="button" id="btn-remove-image" class="btn btn-xs btn-danger-ghost">移除图片</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-ghost" data-close-modal="invoice-modal">取消</button>
+                    <button type="submit" id="btn-save-invoice" class="btn btn-primary">保存发票</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 核销 / 部分使用弹窗 -->
+    <div id="usage-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="usage-modal-title">
+        <div class="modal-panel">
+            <div class="modal-header">
+                <h2 id="usage-modal-title">核销使用额度</h2>
+                <button type="button" class="icon-btn" data-close-modal="usage-modal" aria-label="关闭">&times;</button>
+            </div>
+
+            <div class="usage-overview">
+                <div class="usage-title" id="usage-invoice-title"></div>
+                <div class="usage-metrics">
+                    <span>总额度：<strong id="usage-total">¥0.00</strong></span>
+                    <span>已用：<strong id="usage-used">¥0.00</strong></span>
+                    <span class="highlight">剩余可用：<strong id="usage-remaining">¥0.00</strong></span>
+                </div>
+                <div class="progress-track">
+                    <div id="usage-progress-bar" class="progress-fill" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <form id="usage-form" class="form-stack">
+                <input type="hidden" name="invoiceId">
+                <div class="form-grid">
+                    <label class="field">
+                        <span>本次使用金额（元）*</span>
+                        <input type="number" name="useAmount" step="0.01" min="0.01" placeholder="输入部分或全部剩余金额" required>
+                    </label>
+                    <label class="field">
+                        <span>本次使用备注（可选）</span>
+                        <input type="text" name="remark" placeholder="例如：12月报销单#3" maxlength="200">
+                    </label>
+                </div>
+                <div class="quick-fill-row">
+                    <button type="button" id="btn-fill-half" class="btn btn-xs btn-ghost">填一半剩余</button>
+                    <button type="button" id="btn-fill-all" class="btn btn-xs btn-ghost">填全部剩余</button>
+                    <span class="spacer"></span>
+                    <button type="submit" id="btn-submit-use" class="btn btn-primary">确认使用</button>
+                </div>
+            </form>
+
+            <div class="usage-history">
+                <div class="usage-history-header">
+                    <h3>历史使用明细</h3>
+                    <button type="button" id="btn-reset-usage" class="btn btn-xs btn-danger-ghost">重置为未使用</button>
+                </div>
+                <div id="usage-log-list" class="usage-log-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 发票图片预览弹窗 -->
+    <div id="image-viewer-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="image-viewer-title">
+        <div class="modal-panel image-viewer-panel">
+            <div class="modal-header">
+                <h2 id="image-viewer-title">发票图片</h2>
+                <button type="button" class="icon-btn" data-close-modal="image-viewer-modal" aria-label="关闭">&times;</button>
+            </div>
+            <div class="image-viewer-body">
+                <img id="image-viewer-img" alt="发票图片预览">
+            </div>
+            <div class="modal-footer">
+                <a id="image-viewer-download" class="btn btn-ghost" download="invoice-image">下载图片</a>
+                <button type="button" class="btn btn-primary" data-close-modal="image-viewer-modal">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./assets/app.js"></script>
+</body>
+</html>
