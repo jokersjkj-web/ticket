@@ -1,3 +1,12 @@
+---
+title: 票据管家
+emoji: 🧾
+colorFrom: green
+colorTo: blue
+sdk: docker
+app_port: 7860
+---
+
 # 票据管家（简易发票管理系统）
 
 一个纯个人、可零费用公网部署的发票台账与额度管理系统。

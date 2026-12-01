@@ -14,10 +14,11 @@ FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 
 COPY --from=builder /app/backend/target/ticket-invoice-1.0.0.jar app.jar
+RUN chmod -R a+rX /app
 
-# Render uses PORT (default 10000), Hugging Face Spaces uses 7860, local defaults to 8080
-ENV PORT=8080
+# Default to 7860 for Hugging Face Spaces; platforms like Render override PORT automatically
+ENV PORT=7860
 ENV JAVA_OPTS="-Xms128m -Xmx384m"
-EXPOSE 8080
+EXPOSE 7860
 
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]
