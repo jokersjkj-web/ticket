@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("invoice_image")
+@TableName("invoice_record_image")
 public class InvoiceImage {
 
     @TableId(type = IdType.AUTO)

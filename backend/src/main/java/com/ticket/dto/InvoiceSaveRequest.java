@@ -8,7 +8,6 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 
 @Data
 public class InvoiceSaveRequest {
@@ -17,24 +16,17 @@ public class InvoiceSaveRequest {
     @Size(max = 64, message = "发票号码不能超过 64 个字符")
     private String invoiceNo;
 
-    @NotBlank(message = "发票名称/抬头不能为空")
-    @Size(max = 120, message = "发票名称不能超过 120 个字符")
-    private String title;
+    @NotBlank(message = "产品名称不能为空")
+    @Size(max = 120, message = "产品名称不能超过 120 个字符")
+    private String productName;
 
-    @Size(max = 120, message = "开票方名称不能超过 120 个字符")
-    private String sellerName;
+    @Size(max = 120, message = "规格不能超过 120 个字符")
+    private String specification;
 
-    @NotBlank(message = "发票分类不能为空")
-    @Size(max = 32, message = "发票分类不能超过 32 个字符")
-    private String category;
-
-    @NotNull(message = "发票总额度不能为空")
-    @DecimalMin(value = "0.01", message = "发票总额度必须大于 0")
-    @Digits(integer = 10, fraction = 2, message = "发票金额最多保留两位小数")
-    private BigDecimal amount;
-
-    @NotNull(message = "开票日期不能为空")
-    private LocalDate invoiceDate;
+    @NotNull(message = "数量不能为空")
+    @DecimalMin(value = "0.01", message = "数量必须大于 0")
+    @Digits(integer = 10, fraction = 2, message = "数量最多保留两位小数")
+    private BigDecimal totalQuantity;
 
     @Size(max = 500, message = "备注不能超过 500 个字符")
     private String remark;

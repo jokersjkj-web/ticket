@@ -61,7 +61,6 @@ export const api = {
     listInvoices(params = {}) {
         const search = new URLSearchParams();
         if (params.keyword) search.set("keyword", params.keyword);
-        if (params.category) search.set("category", params.category);
         if (params.usageStatus) search.set("usageStatus", params.usageStatus);
         const query = search.toString();
         return request(`/api/invoices${query ? "?" + query : ""}`);

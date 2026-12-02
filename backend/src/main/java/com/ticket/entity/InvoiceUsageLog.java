@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("invoice_usage_log")
+@TableName("invoice_outbound_log")
 public class InvoiceUsageLog {
 
     @TableId(type = IdType.AUTO)
@@ -19,7 +19,7 @@ public class InvoiceUsageLog {
 
     private Long userId;
 
-    private BigDecimal usedAmount;
+    private BigDecimal quantity;
 
     private String remark;
 

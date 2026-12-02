@@ -40,9 +40,8 @@ public class InvoiceController {
     @GetMapping
     public ApiResponse<InvoiceListVO> list(
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String category,
             @RequestParam(required = false) String usageStatus) {
-        return ApiResponse.ok(invoiceLogic.list(StpUtil.getLoginIdAsLong(), keyword, category, usageStatus));
+        return ApiResponse.ok(invoiceLogic.list(StpUtil.getLoginIdAsLong(), keyword, usageStatus));
     }
 
     @PostMapping
@@ -56,8 +55,8 @@ public class InvoiceController {
     }
 
     @PostMapping("/{id}/use")
-    public ApiResponse<InvoiceVO> useAmount(@PathVariable Long id, @Valid @RequestBody InvoiceUseRequest request) {
-        return ApiResponse.ok(invoiceLogic.useAmount(StpUtil.getLoginIdAsLong(), id, request));
+    public ApiResponse<InvoiceVO> useQuantity(@PathVariable Long id, @Valid @RequestBody InvoiceUseRequest request) {
+        return ApiResponse.ok(invoiceLogic.useQuantity(StpUtil.getLoginIdAsLong(), id, request));
     }
 
     @PatchMapping("/{id}/usage")

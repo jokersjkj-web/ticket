@@ -17,8 +17,8 @@ public class InvoiceListVO {
         private int unusedCount;
         private int partialCount;
         private int usedCount;
-        private BigDecimal totalAmount;
-        private BigDecimal usedAmount;
-        private BigDecimal remainingAmount;
+        private BigDecimal totalQuantity;
+        private BigDecimal usedQuantity;
+        private BigDecimal remainingQuantity;
     }
 }

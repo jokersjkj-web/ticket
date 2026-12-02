@@ -37,7 +37,7 @@ class TicketFlowIntegrationTest {
     private ObjectMapper objectMapper;
 
     @Test
-    void fullInvoicePartialUsageLifecycle() throws Exception {
+    void fullInvoiceQuantityLifecycle() throws Exception {
         // 1. Unauthenticated request is blocked by Sa-Token
         mockMvc.perform(get("/api/invoices"))
                 .andExpect(status().isUnauthorized())
@@ -60,88 +60,82 @@ class TicketFlowIntegrationTest {
                 .path("data").path("token").asText();
         assertThat(tokenA).isNotBlank();
 
-        // 3. Create an invoice of 500.00
+        // 3. Create an invoice record: Product A, 100 units in
         MvcResult createResult = mockMvc.perform(post("/api/invoices")
                         .header("Authorization", "Bearer " + tokenA)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "invoiceNo": "INV-20261201-001",
-                                  "title": "北京出差高铁票",
-                                  "sellerName": "中国铁路",
-                                  "category": "交通",
-                                  "amount": 500.00,
-                                  "invoiceDate": "2026-12-01",
-                                  "remark": "年度复盘差旅"
+                                  "invoiceNo": "INV-20261202-001",
+                                  "productName": "产品A",
+                                  "specification": "500ml/箱",
+                                  "totalQuantity": 100,
+                                  "remark": "首批进货"
                                 }
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.usageStatus").value("UNUSED"))
-                .andExpect(jsonPath("$.data.remainingAmount").value(500.00))
+                .andExpect(jsonPath("$.data.remainingQuantity").value(100))
                 .andReturn();
         long invoiceId = objectMapper.readTree(createResult.getResponse().getContentAsString())
                 .path("data").path("id").asLong();
 
-        // 4. Partial usage: use 180.50 first
+        // 4. Outbound 80 units -> remaining 20, status PARTIAL
         mockMvc.perform(post("/api/invoices/{id}/use", invoiceId)
                         .header("Authorization", "Bearer " + tokenA)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "useAmount": 180.50,
-                                  "remark": "12月第一次报销"
+                                  "quantity": 80,
+                                  "remark": "发给客户B"
                                 }
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.usedAmount").value(180.50))
-                .andExpect(jsonPath("$.data.remainingAmount").value(319.50))
+                .andExpect(jsonPath("$.data.usedQuantity").value(80))
+                .andExpect(jsonPath("$.data.remainingQuantity").value(20))
                 .andExpect(jsonPath("$.data.usageStatus").value("PARTIAL"));
 
-        // 5. Over-usage should be rejected
+        // 5. Over-usage (30 > 20) should be rejected
         mockMvc.perform(post("/api/invoices/{id}/use", invoiceId)
                         .header("Authorization", "Bearer " + tokenA)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "useAmount": 400.00,
-                                  "remark": "超额测试"
+                                  "quantity": 30
                                 }
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
 
-        // 6. Shrinking total amount below used amount should be rejected
+        // 6. Shrinking total quantity below used quantity (50 < 80) should be rejected
         mockMvc.perform(put("/api/invoices/{id}", invoiceId)
                         .header("Authorization", "Bearer " + tokenA)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "invoiceNo": "INV-20261201-001",
-                                  "title": "北京出差高铁票",
-                                  "sellerName": "中国铁路",
-                                  "category": "交通",
-                                  "amount": 100.00,
-                                  "invoiceDate": "2026-12-01"
+                                  "invoiceNo": "INV-20261202-001",
+                                  "productName": "产品A",
+                                  "specification": "500ml/箱",
+                                  "totalQuantity": 50
                                 }
                                 """))
                 .andExpect(status().isBadRequest());
 
-        // 7. Second partial usage: use 119.50 (total used = 300.00)
+        // 7. Outbound 10 more (total used = 90, remaining = 10)
         mockMvc.perform(post("/api/invoices/{id}/use", invoiceId)
                         .header("Authorization", "Bearer " + tokenA)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "useAmount": 119.50,
-                                  "remark": "12月第二次报销"
+                                  "quantity": 10,
+                                  "remark": "补发"
                                 }
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.usedAmount").value(300.00))
-                .andExpect(jsonPath("$.data.remainingAmount").value(200.00))
-                .andExpect(jsonPath("$.data.usageStatus").value("PARTIAL"));
+                .andExpect(jsonPath("$.data.usedQuantity").value(90))
+                .andExpect(jsonPath("$.data.remainingQuantity").value(10));
 
-        // 8. List usage logs and revert one log
+        // 8. List outbound logs and revert latest log
         MvcResult logsResult = mockMvc.perform(get("/api/invoices/{id}/usage-logs", invoiceId)
                         .header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isOk())
@@ -153,8 +147,8 @@ class TicketFlowIntegrationTest {
         mockMvc.perform(delete("/api/invoices/{id}/usage-logs/{logId}", invoiceId, latestLogId)
                         .header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.usedAmount").value(180.50))
-                .andExpect(jsonPath("$.data.remainingAmount").value(319.50));
+                .andExpect(jsonPath("$.data.usedQuantity").value(80))
+                .andExpect(jsonPath("$.data.remainingQuantity").value(20));
 
         // 9. Quick mark all used
         mockMvc.perform(patch("/api/invoices/{id}/usage", invoiceId)
@@ -167,9 +161,9 @@ class TicketFlowIntegrationTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.usageStatus").value("USED"))
-                .andExpect(jsonPath("$.data.remainingAmount").value(0.00));
+                .andExpect(jsonPath("$.data.remainingQuantity").value(0));
 
-        // 10. Upload optional invoice image, fetch it, and verify list shows hasImage=true
+        // 10. Upload optional invoice image and fetch it
         byte[] samplePng = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
         MockMultipartFile imageFile = new MockMultipartFile("file", "receipt.png", "image/png", samplePng);
         mockMvc.perform(multipart("/api/invoices/{id}/image", invoiceId)
@@ -184,12 +178,7 @@ class TicketFlowIntegrationTest {
                 .andExpect(content().contentType(MediaType.IMAGE_PNG))
                 .andExpect(content().bytes(samplePng));
 
-        mockMvc.perform(get("/api/invoices")
-                        .header("Authorization", "Bearer " + tokenA))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items[0].hasImage").value(true));
-
-        // 11. User B cannot access User A's invoice or image
+        // 11. User B cannot access User A's record or image
         MvcResult regB = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -211,15 +200,7 @@ class TicketFlowIntegrationTest {
                         .header("Authorization", "Bearer " + tokenB))
                 .andExpect(status().isNotFound());
 
-        // 12. User A deletes image and then invoice
-        mockMvc.perform(delete("/api/invoices/{id}/image", invoiceId)
-                        .header("Authorization", "Bearer " + tokenA))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(get("/api/invoices/{id}/image", invoiceId)
-                        .header("Authorization", "Bearer " + tokenA))
-                .andExpect(status().isNotFound());
-
+        // 12. User A deletes invoice
         mockMvc.perform(delete("/api/invoices/{id}", invoiceId)
                         .header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isOk());

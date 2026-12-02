@@ -6,11 +6,10 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("invoice")
+@TableName("invoice_record")
 public class Invoice {
 
     @TableId(type = IdType.AUTO)
@@ -20,19 +19,15 @@ public class Invoice {
 
     private String invoiceNo;
 
-    private String title;
+    private String productName;
 
-    private String sellerName;
+    private String specification;
 
-    private String category;
+    private BigDecimal totalQuantity;
 
-    private BigDecimal amount;
-
-    private BigDecimal usedAmount;
+    private BigDecimal usedQuantity;
 
     private String usageStatus;
-
-    private LocalDate invoiceDate;
 
     private LocalDateTime usedAt;
 

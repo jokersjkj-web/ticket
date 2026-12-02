@@ -12,27 +12,23 @@ import java.util.List;
 @Service
 public class InvoiceService extends ServiceImpl<InvoiceMapper, Invoice> {
 
-    public List<Invoice> listByCondition(Long userId, String keyword, String category, String usageStatus) {
+    public List<Invoice> listByCondition(Long userId, String keyword, String usageStatus) {
         LambdaQueryWrapper<Invoice> wrapper = new LambdaQueryWrapper<Invoice>()
                 .eq(Invoice::getUserId, userId);
 
         if (StringUtils.hasText(keyword)) {
             String trimmed = keyword.trim();
             wrapper.and(q -> q.like(Invoice::getInvoiceNo, trimmed)
-                    .or().like(Invoice::getTitle, trimmed)
-                    .or().like(Invoice::getSellerName, trimmed)
+                    .or().like(Invoice::getProductName, trimmed)
+                    .or().like(Invoice::getSpecification, trimmed)
                     .or().like(Invoice::getRemark, trimmed));
-        }
-
-        if (StringUtils.hasText(category)) {
-            wrapper.eq(Invoice::getCategory, category.trim());
         }
 
         if (StringUtils.hasText(usageStatus)) {
             wrapper.eq(Invoice::getUsageStatus, usageStatus.trim().toUpperCase());
         }
 
-        wrapper.orderByDesc(Invoice::getInvoiceDate)
+        wrapper.orderByDesc(Invoice::getCreatedAt)
                 .orderByDesc(Invoice::getId);
         return this.list(wrapper);
     }

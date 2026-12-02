@@ -20,7 +20,6 @@ const els = {
     userBadge: document.getElementById("user-badge"),
     invoiceList: document.getElementById("invoice-list"),
     filterKeyword: document.getElementById("filter-keyword"),
-    filterCategory: document.getElementById("filter-category"),
     filterStatus: document.getElementById("filter-status"),
     invoiceModal: document.getElementById("invoice-modal"),
     invoiceModalTitle: document.getElementById("invoice-modal-title"),
@@ -49,9 +48,9 @@ const els = {
     imageViewerDownload: document.getElementById("image-viewer-download")
 };
 
-function money(val) {
+function fmtQty(val) {
     const num = Number(val || 0);
-    return `¥${num.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    return num.toLocaleString("zh-CN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
 function escapeHtml(str) {
@@ -167,15 +166,15 @@ async function compressImageIfNeeded(file) {
 }
 
 function renderSummary(summary) {
-    const total = Number(summary.totalAmount || 0);
-    const used = Number(summary.usedAmount || 0);
+    const total = Number(summary.totalQuantity || 0);
+    const used = Number(summary.usedQuantity || 0);
     const rate = total > 0 ? Math.round((used / total) * 100) : 0;
 
-    document.getElementById("stat-total-amount").textContent = money(summary.totalAmount);
-    document.getElementById("stat-total-count").textContent = `共 ${summary.totalCount} 张发票`;
-    document.getElementById("stat-remaining-amount").textContent = money(summary.remainingAmount);
-    document.getElementById("stat-used-amount").textContent = money(summary.usedAmount);
-    document.getElementById("stat-usage-rate").textContent = `已核销比例 ${rate}%`;
+    document.getElementById("stat-total-qty").textContent = fmtQty(summary.totalQuantity);
+    document.getElementById("stat-total-count").textContent = `共 ${summary.totalCount} 条发票记录`;
+    document.getElementById("stat-remaining-qty").textContent = fmtQty(summary.remainingQuantity);
+    document.getElementById("stat-used-qty").textContent = fmtQty(summary.usedQuantity);
+    document.getElementById("stat-usage-rate").textContent = `已出比例 ${rate}%`;
     document.getElementById("stat-unused-count").textContent = summary.unusedCount;
     document.getElementById("stat-partial-count").textContent = summary.partialCount;
     document.getElementById("stat-used-count").textContent = summary.usedCount;
@@ -187,7 +186,7 @@ function renderInvoices(items) {
         els.invoiceList.innerHTML = `
             <div class="empty-state">
                 <p>暂无符合条件的发票记录</p>
-                <button type="button" class="btn btn-primary" id="btn-empty-create">+ 录入第一张发票</button>
+                <button type="button" class="btn btn-primary" id="btn-empty-create">+ 录入第一条记录</button>
             </div>
         `;
         document.getElementById("btn-empty-create")?.addEventListener("click", () => openInvoiceEditor(null));
@@ -195,30 +194,29 @@ function renderInvoices(items) {
     }
 
     els.invoiceList.innerHTML = items.map(inv => {
-        const total = Number(inv.amount || 0);
-        const used = Number(inv.usedAmount || 0);
-        const remaining = Number(inv.remainingAmount || 0);
+        const total = Number(inv.totalQuantity || 0);
+        const used = Number(inv.usedQuantity || 0);
+        const remaining = Number(inv.remainingQuantity || 0);
         const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
         const barClass = inv.usageStatus === "PARTIAL" ? "progress-fill partial" : "progress-fill";
-        const quickBtnLabel = inv.usageStatus === "USED" ? "重置未用" : "一键用完";
+        const quickBtnLabel = inv.usageStatus === "USED" ? "重置未用" : "一键出完";
 
         return `
             <article class="invoice-card" data-id="${inv.id}">
                 <div>
                     <div class="invoice-head">
-                        <span class="invoice-title">${escapeHtml(inv.title)}</span>
+                        <span class="invoice-title">${escapeHtml(inv.productName)}</span>
                         ${statusBadge(inv.usageStatus)}
-                        <span class="tag">${escapeHtml(inv.category)}</span>
+                        ${inv.specification ? `<span class="tag">规格：${escapeHtml(inv.specification)}</span>` : ""}
                     </div>
                     <div class="invoice-meta">
-                        <span>票号：${escapeHtml(inv.invoiceNo)}</span>
-                        <span>日期：${escapeHtml(inv.invoiceDate)}</span>
-                        ${inv.sellerName ? `<span>开票方：${escapeHtml(inv.sellerName)}</span>` : ""}
+                        <span>发票号码：${escapeHtml(inv.invoiceNo)}</span>
+                        ${inv.createdAt ? `<span>录入时间：${escapeHtml(inv.createdAt)}</span>` : ""}
                     </div>
                     ${inv.remark ? `<div class="invoice-remark">备注：${escapeHtml(inv.remark)}</div>` : ""}
                     <div class="quota-row">
-                        <span>已使用 ${money(used)} (${pct}%)</span>
-                        <span class="quota-remaining">剩余可用 ${money(remaining)}</span>
+                        <span>已出 ${fmtQty(used)} / 总数 ${fmtQty(total)} (${pct}%)</span>
+                        <span class="quota-remaining">剩余 ${fmtQty(remaining)}</span>
                     </div>
                     <div class="progress-track">
                         <div class="${barClass}" style="width: ${pct}%"></div>
@@ -226,12 +224,12 @@ function renderInvoices(items) {
                 </div>
                 <div class="invoice-side">
                     <div class="amount-box">
-                        <div class="amount-total">${money(total)}</div>
-                        <div class="amount-sub">总额度</div>
+                        <div class="amount-total">${fmtQty(remaining)}</div>
+                        <div class="amount-sub">剩余 / 共 ${fmtQty(total)}</div>
                     </div>
                     <div class="card-actions">
                         ${inv.hasImage ? `<button type="button" class="btn btn-xs btn-ghost" data-action="view-image">查看票图</button>` : ""}
-                        <button type="button" class="btn btn-xs btn-secondary" data-action="use">核销/明细</button>
+                        <button type="button" class="btn btn-xs btn-secondary" data-action="use">出库/明细</button>
                         <button type="button" class="btn btn-xs btn-ghost" data-action="toggle-all">${quickBtnLabel}</button>
                         <button type="button" class="btn btn-xs btn-ghost" data-action="edit">编辑</button>
                         <button type="button" class="btn btn-xs btn-danger-ghost" data-action="delete">删除</button>
@@ -245,7 +243,6 @@ function renderInvoices(items) {
 async function loadInvoices() {
     const data = await api.listInvoices({
         keyword: els.filterKeyword.value.trim(),
-        category: els.filterCategory.value,
         usageStatus: els.filterStatus.value
     });
     renderSummary(data.summary);
@@ -260,14 +257,12 @@ async function openInvoiceEditor(invoice) {
     resetEditorImageUI();
 
     if (invoice) {
-        els.invoiceModalTitle.textContent = "编辑发票";
+        els.invoiceModalTitle.textContent = "编辑发票记录";
         els.invoiceForm.elements.id.value = invoice.id;
-        els.invoiceForm.elements.title.value = invoice.title;
         els.invoiceForm.elements.invoiceNo.value = invoice.invoiceNo;
-        els.invoiceForm.elements.amount.value = invoice.amount;
-        els.invoiceForm.elements.invoiceDate.value = invoice.invoiceDate;
-        els.invoiceForm.elements.category.value = invoice.category;
-        els.invoiceForm.elements.sellerName.value = invoice.sellerName || "";
+        els.invoiceForm.elements.productName.value = invoice.productName;
+        els.invoiceForm.elements.specification.value = invoice.specification || "";
+        els.invoiceForm.elements.totalQuantity.value = Number(invoice.totalQuantity);
         els.invoiceForm.elements.remark.value = invoice.remark || "";
         openModal(els.invoiceModal);
 
@@ -284,7 +279,6 @@ async function openInvoiceEditor(invoice) {
     } else {
         els.invoiceModalTitle.textContent = "录入发票";
         els.invoiceForm.elements.id.value = "";
-        els.invoiceForm.elements.invoiceDate.value = new Date().toISOString().slice(0, 10);
         openModal(els.invoiceModal);
     }
 }
@@ -296,7 +290,7 @@ async function openImageViewer(invoice) {
             URL.revokeObjectURL(state.viewerObjectUrl);
         }
         state.viewerObjectUrl = URL.createObjectURL(blob);
-        els.imageViewerTitle.textContent = `${invoice.title}（${invoice.invoiceNo}）`;
+        els.imageViewerTitle.textContent = `${invoice.productName}（${invoice.invoiceNo}）`;
         els.imageViewerImg.src = state.viewerObjectUrl;
         els.imageViewerDownload.href = state.viewerObjectUrl;
         els.imageViewerDownload.download = `${invoice.invoiceNo || "invoice"}.jpg`;
@@ -308,25 +302,26 @@ async function openImageViewer(invoice) {
 
 function renderUsageModalHeader(invoice) {
     state.activeUsageInvoice = invoice;
-    const total = Number(invoice.amount || 0);
-    const used = Number(invoice.usedAmount || 0);
-    const remaining = Number(invoice.remainingAmount || 0);
+    const total = Number(invoice.totalQuantity || 0);
+    const used = Number(invoice.usedQuantity || 0);
+    const remaining = Number(invoice.remainingQuantity || 0);
     const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
 
-    els.usageInvoiceTitle.textContent = `${invoice.title}（${invoice.invoiceNo}）`;
-    els.usageTotal.textContent = money(total);
-    els.usageUsed.textContent = money(used);
-    els.usageRemaining.textContent = money(remaining);
+    const specText = invoice.specification ? ` · ${invoice.specification}` : "";
+    els.usageInvoiceTitle.textContent = `${invoice.productName}${specText}（票号：${invoice.invoiceNo}）`;
+    els.usageTotal.textContent = fmtQty(total);
+    els.usageUsed.textContent = fmtQty(used);
+    els.usageRemaining.textContent = fmtQty(remaining);
     els.usageProgressBar.style.width = `${pct}%`;
     els.usageProgressBar.className = invoice.usageStatus === "PARTIAL" ? "progress-fill partial" : "progress-fill";
 
     els.usageForm.elements.invoiceId.value = invoice.id;
-    els.usageForm.elements.useAmount.max = remaining.toFixed(2);
-    els.usageForm.elements.useAmount.value = "";
+    els.usageForm.elements.quantity.max = remaining;
+    els.usageForm.elements.quantity.value = "";
     els.usageForm.elements.remark.value = "";
 
     const exhausted = remaining <= 0;
-    els.usageForm.elements.useAmount.disabled = exhausted;
+    els.usageForm.elements.quantity.disabled = exhausted;
     els.usageForm.elements.remark.disabled = exhausted;
     els.btnSubmitUse.disabled = exhausted;
     els.btnFillHalf.disabled = exhausted;
@@ -337,13 +332,13 @@ function renderUsageModalHeader(invoice) {
 async function loadUsageLogs(invoiceId) {
     const logs = await api.listUsageLogs(invoiceId);
     if (!logs.length) {
-        els.usageLogList.innerHTML = `<div class="usage-log-meta">暂无使用记录</div>`;
+        els.usageLogList.innerHTML = `<div class="usage-log-meta">暂无出库记录</div>`;
         return;
     }
     els.usageLogList.innerHTML = logs.map(log => `
         <div class="usage-log-item">
             <div>
-                <div class="usage-log-amount">- ${money(log.usedAmount)}</div>
+                <div class="usage-log-amount">出库 -${fmtQty(log.quantity)}</div>
                 <div class="usage-log-meta">${escapeHtml(log.createdAt || "")}${log.remark ? " · " + escapeHtml(log.remark) : ""}</div>
             </div>
             <button type="button" class="btn btn-xs btn-danger-ghost" data-revert-log="${log.id}">撤销</button>
@@ -479,12 +474,10 @@ function bindEvents() {
         const f = e.currentTarget.elements;
         const id = f.id.value;
         const body = {
-            title: f.title.value.trim(),
             invoiceNo: f.invoiceNo.value.trim(),
-            amount: Number(f.amount.value),
-            invoiceDate: f.invoiceDate.value,
-            category: f.category.value,
-            sellerName: f.sellerName.value.trim(),
+            productName: f.productName.value.trim(),
+            specification: f.specification.value.trim(),
+            totalQuantity: Number(f.totalQuantity.value),
             remark: f.remark.value.trim()
         };
         els.btnSaveInvoice.disabled = true;
@@ -497,7 +490,7 @@ function bindEvents() {
             } else if (id && state.removeExistingImage) {
                 await api.deleteInvoiceImage(saved.id);
             }
-            toast(id ? "发票已更新" : "发票已录入", "success");
+            toast(id ? "记录已更新" : "记录已录入", "success");
             closeModal(els.invoiceModal);
             await loadInvoices();
         } catch (err) {
@@ -507,39 +500,39 @@ function bindEvents() {
         }
     });
 
-    // Partial usage submit
+    // Outbound / partial usage submit
     els.usageForm.addEventListener("submit", async e => {
         e.preventDefault();
         const f = e.currentTarget.elements;
         const invoiceId = f.invoiceId.value;
         try {
             const updated = await api.useInvoice(invoiceId, {
-                useAmount: Number(f.useAmount.value),
+                quantity: Number(f.quantity.value),
                 remark: f.remark.value.trim()
             });
             renderUsageModalHeader(updated);
             await Promise.all([loadUsageLogs(invoiceId), loadInvoices()]);
-            toast("已记录本次核销额度", "success");
+            toast("已记录本次出库数量", "success");
         } catch (err) {
             toast(err.message, "error");
         }
     });
 
-    // Quick fill buttons in usage modal
+    // Quick fill buttons
     els.btnFillHalf.addEventListener("click", () => {
         if (!state.activeUsageInvoice) return;
-        const half = Math.max(0.01, Number(state.activeUsageInvoice.remainingAmount) / 2);
-        els.usageForm.elements.useAmount.value = half.toFixed(2);
+        const half = Math.max(0.01, Number(state.activeUsageInvoice.remainingQuantity) / 2);
+        els.usageForm.elements.quantity.value = Number(half.toFixed(2));
     });
     els.btnFillAll.addEventListener("click", () => {
         if (!state.activeUsageInvoice) return;
-        els.usageForm.elements.useAmount.value = Number(state.activeUsageInvoice.remainingAmount).toFixed(2);
+        els.usageForm.elements.quantity.value = Number(state.activeUsageInvoice.remainingQuantity);
     });
 
     // Reset all usage
     els.btnResetUsage.addEventListener("click", async () => {
         if (!state.activeUsageInvoice) return;
-        if (!confirm("确认将该发票重置为“未使用”并清空其核销记录吗？")) return;
+        if (!confirm("确认将已出数量重置为 0 并清空历史出库记录吗？")) return;
         try {
             const updated = await api.quickMarkUsage(state.activeUsageInvoice.id, { markAllUsed: false });
             renderUsageModalHeader(updated);
@@ -550,7 +543,7 @@ function bindEvents() {
         }
     });
 
-    // Revert single usage log
+    // Revert single log
     els.usageLogList.addEventListener("click", async e => {
         const btn = e.target.closest("[data-revert-log]");
         if (!btn || !state.activeUsageInvoice) return;
@@ -559,7 +552,7 @@ function bindEvents() {
             const updated = await api.revertUsageLog(state.activeUsageInvoice.id, logId);
             renderUsageModalHeader(updated);
             await Promise.all([loadUsageLogs(updated.id), loadInvoices()]);
-            toast("已撤销该条使用记录", "success");
+            toast("已撤销该条出库记录", "success");
         } catch (err) {
             toast(err.message, "error");
         }
@@ -583,20 +576,20 @@ function bindEvents() {
             await openUsageModal(invoice);
         } else if (action === "toggle-all") {
             const markAllUsed = invoice.usageStatus !== "USED";
-            if (!markAllUsed && !confirm("确认重置为未使用并清空核销记录吗？")) return;
+            if (!markAllUsed && !confirm("确认将已出数量重置为 0 并清空出库记录吗？")) return;
             try {
                 await api.quickMarkUsage(id, { markAllUsed });
                 await loadInvoices();
-                toast(markAllUsed ? "已标记为全部使用" : "已重置为未使用", "success");
+                toast(markAllUsed ? "已标记为全部出完" : "已重置为未使用", "success");
             } catch (err) {
                 toast(err.message, "error");
             }
         } else if (action === "delete") {
-            if (!confirm(`确认删除发票「${invoice.title}」吗？此操作不可撤销。`)) return;
+            if (!confirm(`确认删除「${invoice.productName}（${invoice.invoiceNo}）」吗？此操作不可撤销。`)) return;
             try {
                 await api.deleteInvoice(id);
                 await loadInvoices();
-                toast("发票已删除", "success");
+                toast("记录已删除", "success");
             } catch (err) {
                 toast(err.message, "error");
             }
@@ -608,11 +601,9 @@ function bindEvents() {
         clearTimeout(state.filterTimer);
         state.filterTimer = setTimeout(() => loadInvoices().catch(err => toast(err.message, "error")), 250);
     });
-    els.filterCategory.addEventListener("change", () => loadInvoices().catch(err => toast(err.message, "error")));
     els.filterStatus.addEventListener("change", () => loadInvoices().catch(err => toast(err.message, "error")));
     document.getElementById("btn-reset-filter").addEventListener("click", () => {
         els.filterKeyword.value = "";
-        els.filterCategory.value = "";
         els.filterStatus.value = "";
         loadInvoices().catch(err => toast(err.message, "error"));
     });

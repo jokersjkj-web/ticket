@@ -40,15 +40,15 @@ public class InvoiceLogic {
     private final InvoiceUsageLogService invoiceUsageLogService;
     private final InvoiceImageService invoiceImageService;
 
-    public InvoiceListVO list(Long userId, String keyword, String category, String usageStatus) {
-        List<Invoice> invoices = invoiceService.listByCondition(userId, keyword, category, usageStatus);
+    public InvoiceListVO list(Long userId, String keyword, String usageStatus) {
+        List<Invoice> invoices = invoiceService.listByCondition(userId, keyword, usageStatus);
         List<Long> invoiceIds = invoices.stream().map(Invoice::getId).toList();
         Set<Long> invoiceIdsWithImage = invoiceImageService.findInvoiceIdsWithImage(userId, invoiceIds);
 
         int unusedCount = 0;
         int partialCount = 0;
         int usedCount = 0;
-        BigDecimal totalAmount = ZERO;
+        BigDecimal totalQuantity = ZERO;
         BigDecimal totalUsed = ZERO;
 
         List<InvoiceVO> items = new java.util.ArrayList<>(invoices.size());
@@ -56,8 +56,8 @@ public class InvoiceLogic {
             InvoiceVO vo = this.toInvoiceVO(invoice, invoiceIdsWithImage.contains(invoice.getId()));
             items.add(vo);
 
-            totalAmount = totalAmount.add(vo.getAmount());
-            totalUsed = totalUsed.add(vo.getUsedAmount());
+            totalQuantity = totalQuantity.add(vo.getTotalQuantity());
+            totalUsed = totalUsed.add(vo.getUsedQuantity());
 
             if (InvoiceUsageStatus.UNUSED.name().equals(vo.getUsageStatus())) {
                 unusedCount++;
@@ -73,9 +73,9 @@ public class InvoiceLogic {
         summary.setUnusedCount(unusedCount);
         summary.setPartialCount(partialCount);
         summary.setUsedCount(usedCount);
-        summary.setTotalAmount(totalAmount);
-        summary.setUsedAmount(totalUsed);
-        summary.setRemainingAmount(totalAmount.subtract(totalUsed));
+        summary.setTotalQuantity(totalQuantity);
+        summary.setUsedQuantity(totalUsed);
+        summary.setRemainingQuantity(totalQuantity.subtract(totalUsed));
 
         InvoiceListVO result = new InvoiceListVO();
         result.setSummary(summary);
@@ -88,13 +88,11 @@ public class InvoiceLogic {
         Invoice invoice = new Invoice();
         invoice.setUserId(userId);
         invoice.setInvoiceNo(request.getInvoiceNo().trim());
-        invoice.setTitle(request.getTitle().trim());
-        invoice.setSellerName(request.getSellerName() == null ? "" : request.getSellerName().trim());
-        invoice.setCategory(request.getCategory().trim());
-        invoice.setAmount(request.getAmount().setScale(2, RoundingMode.HALF_UP));
-        invoice.setUsedAmount(ZERO);
+        invoice.setProductName(request.getProductName().trim());
+        invoice.setSpecification(request.getSpecification() == null ? "" : request.getSpecification().trim());
+        invoice.setTotalQuantity(request.getTotalQuantity().setScale(2, RoundingMode.HALF_UP));
+        invoice.setUsedQuantity(ZERO);
         invoice.setUsageStatus(InvoiceUsageStatus.UNUSED.name());
-        invoice.setInvoiceDate(request.getInvoiceDate());
         invoice.setRemark(request.getRemark() == null ? "" : request.getRemark().trim());
         invoice.setCreatedAt(now);
         invoice.setUpdatedAt(now);
@@ -104,19 +102,17 @@ public class InvoiceLogic {
 
     public InvoiceVO update(Long userId, Long id, InvoiceSaveRequest request) {
         Invoice invoice = this.requireOwnedInvoice(id, userId);
-        BigDecimal newAmount = request.getAmount().setScale(2, RoundingMode.HALF_UP);
-        BigDecimal usedAmount = invoice.getUsedAmount() == null ? ZERO : invoice.getUsedAmount();
-        if (newAmount.compareTo(usedAmount) < 0) {
-            throw new BusinessException("发票总额度不能小于已使用额度（已用 ¥" + usedAmount + "）");
+        BigDecimal newTotal = request.getTotalQuantity().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal usedQuantity = invoice.getUsedQuantity() == null ? ZERO : invoice.getUsedQuantity();
+        if (newTotal.compareTo(usedQuantity) < 0) {
+            throw new BusinessException("总数量不能小于已出数量（已出 " + usedQuantity.stripTrailingZeros().toPlainString() + "）");
         }
 
         invoice.setInvoiceNo(request.getInvoiceNo().trim());
-        invoice.setTitle(request.getTitle().trim());
-        invoice.setSellerName(request.getSellerName() == null ? "" : request.getSellerName().trim());
-        invoice.setCategory(request.getCategory().trim());
-        invoice.setAmount(newAmount);
-        invoice.setUsageStatus(InvoiceUsageStatus.resolve(newAmount, usedAmount).name());
-        invoice.setInvoiceDate(request.getInvoiceDate());
+        invoice.setProductName(request.getProductName().trim());
+        invoice.setSpecification(request.getSpecification() == null ? "" : request.getSpecification().trim());
+        invoice.setTotalQuantity(newTotal);
+        invoice.setUsageStatus(InvoiceUsageStatus.resolve(newTotal, usedQuantity).name());
         invoice.setRemark(request.getRemark() == null ? "" : request.getRemark().trim());
         invoice.setUpdatedAt(LocalDateTime.now());
         invoiceService.updateById(invoice);
@@ -124,23 +120,23 @@ public class InvoiceLogic {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public InvoiceVO useAmount(Long userId, Long id, InvoiceUseRequest request) {
+    public InvoiceVO useQuantity(Long userId, Long id, InvoiceUseRequest request) {
         Invoice invoice = this.requireOwnedInvoice(id, userId);
-        BigDecimal usedAmount = invoice.getUsedAmount() == null ? ZERO : invoice.getUsedAmount();
-        BigDecimal remaining = invoice.getAmount().subtract(usedAmount);
-        BigDecimal delta = request.getUseAmount().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal usedQuantity = invoice.getUsedQuantity() == null ? ZERO : invoice.getUsedQuantity();
+        BigDecimal remaining = invoice.getTotalQuantity().subtract(usedQuantity);
+        BigDecimal delta = request.getQuantity().setScale(2, RoundingMode.HALF_UP);
 
         if (remaining.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new BusinessException("该发票额度已全部使用");
+            throw new BusinessException("该记录数量已全部出完");
         }
         if (delta.compareTo(remaining) > 0) {
-            throw new BusinessException("本次使用金额不能超过剩余可用额度（剩余 ¥" + remaining + "）");
+            throw new BusinessException("本次出库数量不能超过剩余数量（剩余 " + remaining.stripTrailingZeros().toPlainString() + "）");
         }
 
         LocalDateTime now = LocalDateTime.now();
-        BigDecimal updatedUsed = usedAmount.add(delta).setScale(2, RoundingMode.HALF_UP);
-        invoice.setUsedAmount(updatedUsed);
-        invoice.setUsageStatus(InvoiceUsageStatus.resolve(invoice.getAmount(), updatedUsed).name());
+        BigDecimal updatedUsed = usedQuantity.add(delta).setScale(2, RoundingMode.HALF_UP);
+        invoice.setUsedQuantity(updatedUsed);
+        invoice.setUsageStatus(InvoiceUsageStatus.resolve(invoice.getTotalQuantity(), updatedUsed).name());
         invoice.setUsedAt(now);
         invoice.setUpdatedAt(now);
         invoiceService.updateById(invoice);
@@ -148,7 +144,7 @@ public class InvoiceLogic {
         InvoiceUsageLog log = new InvoiceUsageLog();
         log.setInvoiceId(invoice.getId());
         log.setUserId(userId);
-        log.setUsedAmount(delta);
+        log.setQuantity(delta);
         log.setRemark(request.getRemark() == null ? "" : request.getRemark().trim());
         log.setCreatedAt(now);
         invoiceUsageLogService.save(log);
@@ -162,10 +158,10 @@ public class InvoiceLogic {
         LocalDateTime now = LocalDateTime.now();
 
         if (Boolean.TRUE.equals(request.getMarkAllUsed())) {
-            BigDecimal currentUsed = invoice.getUsedAmount() == null ? ZERO : invoice.getUsedAmount();
-            BigDecimal remaining = invoice.getAmount().subtract(currentUsed);
+            BigDecimal currentUsed = invoice.getUsedQuantity() == null ? ZERO : invoice.getUsedQuantity();
+            BigDecimal remaining = invoice.getTotalQuantity().subtract(currentUsed);
             if (remaining.compareTo(BigDecimal.ZERO) > 0) {
-                invoice.setUsedAmount(invoice.getAmount());
+                invoice.setUsedQuantity(invoice.getTotalQuantity());
                 invoice.setUsageStatus(InvoiceUsageStatus.USED.name());
                 invoice.setUsedAt(now);
                 invoice.setUpdatedAt(now);
@@ -174,16 +170,16 @@ public class InvoiceLogic {
                 InvoiceUsageLog log = new InvoiceUsageLog();
                 log.setInvoiceId(invoice.getId());
                 log.setUserId(userId);
-                log.setUsedAmount(remaining.setScale(2, RoundingMode.HALF_UP));
+                log.setQuantity(remaining.setScale(2, RoundingMode.HALF_UP));
                 String remark = request.getRemark() == null || request.getRemark().isBlank()
-                        ? "标记全部已使用"
+                        ? "标记全部已出"
                         : request.getRemark().trim();
                 log.setRemark(remark);
                 log.setCreatedAt(now);
                 invoiceUsageLogService.save(log);
             }
         } else {
-            invoice.setUsedAmount(ZERO);
+            invoice.setUsedQuantity(ZERO);
             invoice.setUsageStatus(InvoiceUsageStatus.UNUSED.name());
             invoice.setUsedAt(null);
             invoice.setUpdatedAt(now);
@@ -201,7 +197,7 @@ public class InvoiceLogic {
                 .map(log -> new InvoiceUsageLogVO(
                         log.getId(),
                         log.getInvoiceId(),
-                        log.getUsedAmount(),
+                        log.getQuantity(),
                         log.getRemark(),
                         log.getCreatedAt()
                 ))
@@ -213,21 +209,21 @@ public class InvoiceLogic {
         Invoice invoice = this.requireOwnedInvoice(invoiceId, userId);
         InvoiceUsageLog log = invoiceUsageLogService.findOwned(logId, invoiceId, userId);
         if (log == null) {
-            throw new BusinessException(404, "使用记录不存在");
+            throw new BusinessException(404, "出库记录不存在");
         }
 
         invoiceUsageLogService.removeById(log.getId());
 
-        // Recompute used amount from remaining logs to avoid drift across concurrent or repeated reverts.
+        // Recompute used quantity from remaining logs to avoid drift across repeated reverts.
         List<InvoiceUsageLog> remainingLogs = invoiceUsageLogService.listByInvoice(invoiceId, userId);
         BigDecimal newUsed = ZERO;
         for (InvoiceUsageLog item : remainingLogs) {
-            newUsed = newUsed.add(item.getUsedAmount());
+            newUsed = newUsed.add(item.getQuantity());
         }
         newUsed = newUsed.setScale(2, RoundingMode.HALF_UP);
 
-        invoice.setUsedAmount(newUsed);
-        invoice.setUsageStatus(InvoiceUsageStatus.resolve(invoice.getAmount(), newUsed).name());
+        invoice.setUsedQuantity(newUsed);
+        invoice.setUsageStatus(InvoiceUsageStatus.resolve(invoice.getTotalQuantity(), newUsed).name());
         invoice.setUsedAt(remainingLogs.isEmpty() ? null : remainingLogs.get(0).getCreatedAt());
         invoice.setUpdatedAt(LocalDateTime.now());
         invoiceService.updateById(invoice);
@@ -317,20 +313,18 @@ public class InvoiceLogic {
     }
 
     private InvoiceVO toInvoiceVO(Invoice invoice, boolean hasImage) {
-        BigDecimal amount = invoice.getAmount().setScale(2, RoundingMode.HALF_UP);
-        BigDecimal usedAmount = (invoice.getUsedAmount() == null ? ZERO : invoice.getUsedAmount())
+        BigDecimal total = invoice.getTotalQuantity().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal used = (invoice.getUsedQuantity() == null ? ZERO : invoice.getUsedQuantity())
                 .setScale(2, RoundingMode.HALF_UP);
         InvoiceVO vo = new InvoiceVO();
         vo.setId(invoice.getId());
         vo.setInvoiceNo(invoice.getInvoiceNo());
-        vo.setTitle(invoice.getTitle());
-        vo.setSellerName(invoice.getSellerName());
-        vo.setCategory(invoice.getCategory());
-        vo.setAmount(amount);
-        vo.setUsedAmount(usedAmount);
-        vo.setRemainingAmount(amount.subtract(usedAmount).setScale(2, RoundingMode.HALF_UP));
-        vo.setUsageStatus(InvoiceUsageStatus.resolve(amount, usedAmount).name());
-        vo.setInvoiceDate(invoice.getInvoiceDate());
+        vo.setProductName(invoice.getProductName());
+        vo.setSpecification(invoice.getSpecification());
+        vo.setTotalQuantity(total);
+        vo.setUsedQuantity(used);
+        vo.setRemainingQuantity(total.subtract(used).setScale(2, RoundingMode.HALF_UP));
+        vo.setUsageStatus(InvoiceUsageStatus.resolve(total, used).name());
         vo.setUsedAt(invoice.getUsedAt());
         vo.setRemark(invoice.getRemark());
         vo.setHasImage(hasImage);

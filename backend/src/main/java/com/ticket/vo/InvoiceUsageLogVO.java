@@ -14,7 +14,7 @@ public class InvoiceUsageLogVO {
 
     private Long id;
     private Long invoiceId;
-    private BigDecimal usedAmount;
+    private BigDecimal quantity;
     private String remark;
     private LocalDateTime createdAt;
 }
