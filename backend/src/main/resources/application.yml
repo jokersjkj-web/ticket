@@ -20,6 +20,11 @@ spring:
     multipart:
       max-file-size: 5MB
       max-request-size: 6MB
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true
 
 mybatis-plus:
   configuration:

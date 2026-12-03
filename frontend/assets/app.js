@@ -1,4 +1,4 @@
-import { api, getToken, setToken } from "./api.js";
+import { api, getToken, setToken } from "./api.js?v=20261203";
 
 const state = {
     user: null,
