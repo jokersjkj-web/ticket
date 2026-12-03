@@ -2,6 +2,8 @@ import { api, getToken, setToken } from "./api.js";
 
 const state = {
     user: null,
+    activeTab: "home",
+    summary: null,
     invoices: [],
     activeUsageInvoice: null,
     filterTimer: null,
@@ -17,7 +19,20 @@ const els = {
     appView: document.getElementById("app-view"),
     loginForm: document.getElementById("login-form"),
     registerForm: document.getElementById("register-form"),
-    userBadge: document.getElementById("user-badge"),
+    pageHome: document.getElementById("page-home"),
+    pageTools: document.getElementById("page-tools"),
+    pageProfile: document.getElementById("page-profile"),
+    profileAvatar: document.getElementById("profile-avatar"),
+    profileDisplayName: document.getElementById("profile-display-name"),
+    profileUsername: document.getElementById("profile-username"),
+    profileCreatedAt: document.getElementById("profile-created-at"),
+    profileBioPreview: document.getElementById("profile-bio-preview"),
+    profileStatCount: document.getElementById("profile-stat-count"),
+    profileStatRemaining: document.getElementById("profile-stat-remaining"),
+    profileForm: document.getElementById("profile-form"),
+    passwordForm: document.getElementById("password-form"),
+    btnSaveProfile: document.getElementById("btn-save-profile"),
+    btnChangePassword: document.getElementById("btn-change-password"),
     invoiceList: document.getElementById("invoice-list"),
     filterKeyword: document.getElementById("filter-keyword"),
     filterStatus: document.getElementById("filter-status"),
@@ -85,9 +100,35 @@ function showAuthView() {
 
 function showAppView(user) {
     state.user = user;
-    els.userBadge.textContent = `${user.nickname || user.username} (${user.username})`;
+    renderProfile(user);
     els.authView.classList.add("hidden");
     els.appView.classList.remove("hidden");
+    switchTab(state.activeTab || "home");
+}
+
+function switchTab(tab) {
+    state.activeTab = tab;
+    document.querySelectorAll("[data-nav]").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.nav === tab);
+    });
+    els.pageHome.classList.toggle("hidden", tab !== "home");
+    els.pageTools.classList.toggle("hidden", tab !== "tools");
+    els.pageProfile.classList.toggle("hidden", tab !== "profile");
+}
+
+function renderProfile(user) {
+    if (!user) return;
+    const displayName = user.nickname || user.username || "用户";
+    els.profileAvatar.textContent = displayName.trim().slice(0, 1).toUpperCase();
+    els.profileDisplayName.textContent = displayName;
+    els.profileUsername.textContent = user.username || "-";
+    els.profileCreatedAt.textContent = user.createdAt ? `注册于 ${user.createdAt}` : "";
+    els.profileBioPreview.textContent = user.bio || "暂未填写个人简介";
+
+    els.profileForm.elements.nickname.value = user.nickname || "";
+    els.profileForm.elements.phone.value = user.phone || "";
+    els.profileForm.elements.email.value = user.email || "";
+    els.profileForm.elements.bio.value = user.bio || "";
 }
 
 function openModal(el) {
@@ -166,6 +207,7 @@ async function compressImageIfNeeded(file) {
 }
 
 function renderSummary(summary) {
+    state.summary = summary;
     const total = Number(summary.totalQuantity || 0);
     const used = Number(summary.usedQuantity || 0);
     const rate = total > 0 ? Math.round((used / total) * 100) : 0;
@@ -178,6 +220,9 @@ function renderSummary(summary) {
     document.getElementById("stat-unused-count").textContent = summary.unusedCount;
     document.getElementById("stat-partial-count").textContent = summary.partialCount;
     document.getElementById("stat-used-count").textContent = summary.usedCount;
+
+    els.profileStatCount.textContent = summary.totalCount;
+    els.profileStatRemaining.textContent = fmtQty(summary.remainingQuantity);
 }
 
 function renderInvoices(items) {
@@ -422,8 +467,61 @@ function bindEvents() {
         showAuthView();
     });
 
+    // Top navigation
+    document.querySelectorAll("[data-nav]").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.nav));
+    });
+
+    // Save profile
+    els.profileForm.addEventListener("submit", async e => {
+        e.preventDefault();
+        const f = e.currentTarget.elements;
+        els.btnSaveProfile.disabled = true;
+        try {
+            const updated = await api.updateProfile({
+                nickname: f.nickname.value.trim(),
+                phone: f.phone.value.trim(),
+                email: f.email.value.trim(),
+                bio: f.bio.value.trim()
+            });
+            state.user = updated;
+            renderProfile(updated);
+            toast("个人资料已保存", "success");
+        } catch (err) {
+            toast(err.message, "error");
+        } finally {
+            els.btnSaveProfile.disabled = false;
+        }
+    });
+
+    // Change password
+    els.passwordForm.addEventListener("submit", async e => {
+        e.preventDefault();
+        const f = e.currentTarget.elements;
+        const currentPassword = f.currentPassword.value;
+        const newPassword = f.newPassword.value;
+        const confirmPassword = f.confirmPassword.value;
+        if (newPassword !== confirmPassword) {
+            toast("两次输入的新密码不一致", "error");
+            return;
+        }
+        els.btnChangePassword.disabled = true;
+        try {
+            await api.changePassword({ currentPassword, newPassword });
+            els.passwordForm.reset();
+            toast("密码修改成功", "success");
+        } catch (err) {
+            toast(err.message, "error");
+        } finally {
+            els.btnChangePassword.disabled = false;
+        }
+    });
+
     // New invoice
-    document.getElementById("btn-new-invoice").addEventListener("click", () => openInvoiceEditor(null));
+    document.getElementById("btn-new-invoice").addEventListener("click", () => {
+        switchTab("home");
+        openInvoiceEditor(null);
+    });
 
     // Close modal buttons
     document.querySelectorAll("[data-close-modal]").forEach(btn => {

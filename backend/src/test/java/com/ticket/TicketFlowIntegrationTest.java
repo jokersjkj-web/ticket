@@ -200,7 +200,46 @@ class TicketFlowIntegrationTest {
                         .header("Authorization", "Bearer " + tokenB))
                 .andExpect(status().isNotFound());
 
-        // 12. User A deletes invoice
+        // 12. User A updates profile and changes password
+        mockMvc.perform(put("/api/auth/profile")
+                        .header("Authorization", "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nickname": "Alice 新昵称",
+                                  "phone": "13800138000",
+                                  "email": "alice@example.com",
+                                  "bio": "个人台账管理员"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.nickname").value("Alice 新昵称"))
+                .andExpect(jsonPath("$.data.phone").value("13800138000"))
+                .andExpect(jsonPath("$.data.email").value("alice@example.com"));
+
+        mockMvc.perform(put("/api/auth/password")
+                        .header("Authorization", "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "password123",
+                                  "newPassword": "newpassword456"
+                                }
+                                """))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "username": "alice",
+                                  "password": "newpassword456"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.nickname").value("Alice 新昵称"));
+
+        // 13. User A deletes invoice
         mockMvc.perform(delete("/api/invoices/{id}", invoiceId)
                         .header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isOk());

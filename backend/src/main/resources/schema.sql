@@ -8,6 +8,17 @@ CREATE TABLE IF NOT EXISTS sys_user (
     UNIQUE KEY uk_sys_user_username (username)
 );
 
+CREATE TABLE IF NOT EXISTS sys_user_profile (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    phone VARCHAR(32) DEFAULT '',
+    email VARCHAR(120) DEFAULT '',
+    bio VARCHAR(200) DEFAULT '',
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    UNIQUE KEY uk_sys_user_profile_user (user_id)
+);
+
 CREATE TABLE IF NOT EXISTS invoice_record (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     user_id BIGINT NOT NULL,

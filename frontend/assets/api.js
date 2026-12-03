@@ -58,6 +58,12 @@ export const api = {
     me() {
         return request("/api/auth/me");
     },
+    updateProfile(body) {
+        return request("/api/auth/profile", { method: "PUT", body: JSON.stringify(body) });
+    },
+    changePassword(body) {
+        return request("/api/auth/password", { method: "PUT", body: JSON.stringify(body) });
+    },
     listInvoices(params = {}) {
         const search = new URLSearchParams();
         if (params.keyword) search.set("keyword", params.keyword);
