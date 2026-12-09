@@ -1,4 +1,5 @@
-import { api, getToken, setToken } from "./api.js?v=20261203";
+import { api, getToken, setToken } from "./api.js?v=20261209";
+import { PixelRpgGame } from "./pixel-rpg.js?v=20261209";
 
 const state = {
     user: null,
@@ -11,7 +12,9 @@ const state = {
     removeExistingImage: false,
     editingHasExistingImage: false,
     editorPreviewUrl: "",
-    viewerObjectUrl: ""
+    viewerObjectUrl: "",
+    rpgGame: null,
+    rpgLoaded: false
 };
 
 const els = {
@@ -22,6 +25,9 @@ const els = {
     pageHome: document.getElementById("page-home"),
     pageTools: document.getElementById("page-tools"),
     pageProfile: document.getElementById("page-profile"),
+    toolsHub: document.getElementById("tools-hub"),
+    rpgStage: document.getElementById("rpg-stage"),
+    rpgCardProgress: document.getElementById("rpg-card-progress"),
     profileAvatar: document.getElementById("profile-avatar"),
     profileDisplayName: document.getElementById("profile-display-name"),
     profileUsername: document.getElementById("profile-username"),
@@ -94,6 +100,10 @@ function statusBadge(status) {
 
 function showAuthView() {
     state.user = null;
+    state.rpgLoaded = false;
+    state.rpgGame?.pause();
+    els.rpgStage.classList.add("hidden");
+    els.toolsHub.classList.remove("hidden");
     els.appView.classList.add("hidden");
     els.authView.classList.remove("hidden");
 }
@@ -104,10 +114,36 @@ function showAppView(user) {
     els.authView.classList.add("hidden");
     els.appView.classList.remove("hidden");
     switchTab(state.activeTab || "home");
+    ensureRpgLoaded();
+}
+
+function ensureRpgLoaded() {
+    if (!state.rpgGame) {
+        state.rpgGame = new PixelRpgGame(els.rpgStage, {
+            onBossKey: () => {
+                els.rpgStage.classList.add("hidden");
+                els.toolsHub.classList.remove("hidden");
+                switchTab("home");
+            },
+            onToast: (msg, type) => toast(msg, type),
+            onSummaryChange: info => {
+                if (els.rpgCardProgress) {
+                    els.rpgCardProgress.textContent = `Lv.${info.level} · ${info.mapName} · 结局 ${info.endings}/${info.totalEndings}`;
+                }
+            }
+        });
+    }
+    if (!state.rpgLoaded) {
+        state.rpgLoaded = true;
+        state.rpgGame.loadFromCloud();
+    }
 }
 
 function switchTab(tab) {
     state.activeTab = tab;
+    if (tab !== "tools") {
+        state.rpgGame?.pause();
+    }
     document.querySelectorAll("[data-nav]").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.nav === tab);
     });
@@ -470,6 +506,19 @@ function bindEvents() {
     // Top navigation
     document.querySelectorAll("[data-nav]").forEach(btn => {
         btn.addEventListener("click", () => switchTab(btn.dataset.nav));
+    });
+
+    // Launch / exit pixel RPG
+    document.getElementById("btn-launch-rpg").addEventListener("click", async () => {
+        ensureRpgLoaded();
+        els.toolsHub.classList.add("hidden");
+        els.rpgStage.classList.remove("hidden");
+        state.rpgGame.start();
+    });
+    document.getElementById("btn-exit-rpg").addEventListener("click", () => {
+        state.rpgGame?.pause();
+        els.rpgStage.classList.add("hidden");
+        els.toolsHub.classList.remove("hidden");
     });
 
     // Save profile

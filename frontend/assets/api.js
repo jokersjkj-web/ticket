@@ -116,5 +116,17 @@ export const api = {
     },
     deleteInvoice(id) {
         return request(`/api/invoices/${id}`, { method: "DELETE" });
+    },
+    loadGameSave(gameCode = "pixel-rpg") {
+        return request(`/api/game/save?gameCode=${encodeURIComponent(gameCode)}`);
+    },
+    saveGameSave(gameCode, saveData) {
+        return request("/api/game/save", {
+            method: "PUT",
+            body: JSON.stringify({ gameCode, saveData })
+        });
+    },
+    deleteGameSave(gameCode = "pixel-rpg") {
+        return request(`/api/game/save?gameCode=${encodeURIComponent(gameCode)}`, { method: "DELETE" });
     }
 };

@@ -60,3 +60,12 @@ CREATE TABLE IF NOT EXISTS invoice_record_image (
     UNIQUE KEY uk_invoice_record_image_invoice (invoice_id),
     INDEX idx_invoice_record_image_user (user_id)
 );
+
+CREATE TABLE IF NOT EXISTS game_save (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    game_code VARCHAR(32) NOT NULL,
+    save_data TEXT NOT NULL,
+    updated_at DATETIME NOT NULL,
+    UNIQUE KEY uk_game_save_user_code (user_id, game_code)
+);

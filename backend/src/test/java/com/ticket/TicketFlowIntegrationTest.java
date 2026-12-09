@@ -239,7 +239,26 @@ class TicketFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.user.nickname").value("Alice 新昵称"));
 
-        // 13. User A deletes invoice
+        // 13. User A saves and loads pixel RPG cloud save
+        mockMvc.perform(put("/api/game/save")
+                        .header("Authorization", "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "gameCode": "pixel-rpg",
+                                  "saveData": "{\\"mapId\\":\\"village\\",\\"level\\":2}"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.gameCode").value("pixel-rpg"));
+
+        mockMvc.perform(get("/api/game/save")
+                        .param("gameCode", "pixel-rpg")
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.saveData").value("{\"mapId\":\"village\",\"level\":2}"));
+
+        // 14. User A deletes invoice
         mockMvc.perform(delete("/api/invoices/{id}", invoiceId)
                         .header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isOk());
