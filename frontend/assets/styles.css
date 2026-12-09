@@ -1280,6 +1280,26 @@ body {
     color: #fef08a;
 }
 
+.rpg-clock-row.urgent {
+    border: 1px solid rgba(248, 113, 113, 0.55);
+    background: rgba(127, 29, 29, 0.35);
+}
+
+.rpg-clock-row.urgent .rpg-clock-val {
+    color: #fca5a5;
+    animation: urgentPulse 1s ease-in-out infinite;
+}
+
+.rpg-clock-row.urgent .rpg-clock-gear {
+    color: #f87171;
+    animation-duration: 1.8s;
+}
+
+@keyframes urgentPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+}
+
 .rpg-clock-endings {
     margin-left: auto;
     font-size: 12px;
