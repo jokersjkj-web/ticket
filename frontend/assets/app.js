@@ -1,5 +1,5 @@
-import { api, getToken, setToken } from "./api.js?v=20261209";
-import { PixelRpgGame } from "./pixel-rpg.js?v=20261209";
+import { api, getToken, setToken } from "./api.js?v=20261209b";
+import { PixelRpgGame } from "./pixel-rpg.js?v=20261209b";
 
 const state = {
     user: null,
@@ -128,7 +128,7 @@ function ensureRpgLoaded() {
             onToast: (msg, type) => toast(msg, type),
             onSummaryChange: info => {
                 if (els.rpgCardProgress) {
-                    els.rpgCardProgress.textContent = `Lv.${info.level} · ${info.mapName} · 结局 ${info.endings}/${info.totalEndings}`;
+                    els.rpgCardProgress.textContent = `${info.actLabel} · 结局 ${info.endings}/${info.totalEndings}`;
                 }
             }
         });

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>票据管家 · 发票数量进出管理</title>
-    <link rel="stylesheet" href="./assets/styles.css?v=20261209">
+    <link rel="stylesheet" href="./assets/styles.css?v=20261209b">
 </head>
 <body>
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -138,13 +138,13 @@
                     <section class="tools-grid">
                         <article class="tool-card tool-card-featured">
                             <div class="tool-card-top">
-                                <span class="pill pill-used">可游玩 · 像素 RPG</span>
-                                <span id="rpg-card-progress" class="tool-card-meta">Lv.1 · 晨露村 · 结局 0/3</span>
+                                <span class="pill pill-used">纯鼠标 · 像素剧情</span>
+                                <span id="rpg-card-progress" class="tool-card-meta">2026 年 · 结局 0/4</span>
                             </div>
-                            <h3>星尘账簿 · 像素物语</h3>
-                            <p>复古像素风剧情 RPG：3 张地图探索、NPC 分支抉择、回合制战斗、3 种多结局图鉴，支持云端自动存档与 Esc 老板键。</p>
+                            <h3>最后四分钟的发条</h3>
+                            <p>纯鼠标点选互动电影 × 倒叙像素解谜（不打怪）：在 2026→2021→2016→2011 四个 4 分钟现场拨动物件改写命运，解锁 4 种结局。右键随时秒切回首页。</p>
                             <div class="tool-card-actions">
-                                <button type="button" id="btn-launch-rpg" class="btn btn-primary">进入游戏</button>
+                                <button type="button" id="btn-launch-rpg" class="btn btn-primary">进入剧场</button>
                             </div>
                         </article>
                         <article class="tool-card">
@@ -160,101 +160,70 @@
                     </section>
                 </div>
 
-                <!-- 像素风剧情 RPG 舞台 -->
-                <section id="rpg-stage" class="rpg-stage hidden" aria-label="星尘账簿 像素 RPG">
+                <!-- 纯鼠标像素剧情剧场 -->
+                <section id="rpg-stage" class="rpg-stage hidden" aria-label="最后四分钟的发条">
                     <div class="rpg-topbar">
                         <div class="rpg-topbar-left">
                             <button type="button" id="btn-exit-rpg" class="btn btn-xs btn-ghost">← 返回其他功能</button>
-                            <strong class="rpg-title">星尘账簿 · 像素物语</strong>
-                            <span id="rpg-hud-map" class="pill pill-used">晨露村</span>
+                            <strong class="rpg-title">最后四分钟的发条</strong>
+                            <span id="rpg-hud-year" class="pill pill-used">2026 年 11 月</span>
+                            <span id="rpg-hud-place" class="rpg-place-tag">暴雨夜 · 独居出租屋</span>
                             <span id="rpg-save-status" class="rpg-save-status">已就绪</span>
                         </div>
                         <div class="rpg-topbar-right">
-                            <button type="button" id="rpg-btn-save" class="btn btn-xs btn-ghost">手动存档</button>
-                            <button type="button" id="rpg-btn-reset" class="btn btn-xs btn-ghost">重开</button>
-                            <button type="button" id="rpg-btn-boss" class="btn btn-xs btn-secondary" title="快捷键 Esc">老板键 (Esc)</button>
+                            <button type="button" id="rpg-btn-hint" class="btn btn-xs btn-ghost">提示</button>
+                            <button type="button" id="rpg-btn-save" class="btn btn-xs btn-ghost">存档</button>
+                            <button type="button" id="rpg-btn-reset" class="btn btn-xs btn-ghost">重玩</button>
+                            <button type="button" id="rpg-btn-boss" class="btn btn-xs btn-secondary" title="在剧场内点击鼠标右键也可秒切回首页">老板键 (右键)</button>
                         </div>
                     </div>
 
                     <div class="rpg-layout">
-                        <div class="rpg-screen-wrap">
-                            <canvas id="rpg-canvas" width="480" height="352" class="rpg-canvas"></canvas>
+                        <div class="rpg-screen-wrap rpg-screen-theater">
+                            <canvas id="rpg-canvas" width="540" height="360" class="rpg-canvas"></canvas>
 
-                            <!-- 像素对话框浮层 -->
+                            <!-- 电影感沉浸字幕浮层（纯鼠标点击翻页） -->
                             <div id="rpg-dialog" class="rpg-dialog hidden">
-                                <div id="rpg-dialog-speaker" class="rpg-dialog-speaker"></div>
+                                <div class="rpg-dialog-top">
+                                    <div id="rpg-dialog-speaker" class="rpg-dialog-speaker"></div>
+                                    <div id="rpg-dialog-hint" class="rpg-dialog-hint">点击鼠标继续 ▶</div>
+                                </div>
                                 <div id="rpg-dialog-text" class="rpg-dialog-text"></div>
                                 <div id="rpg-dialog-choices" class="rpg-dialog-choices"></div>
-                            </div>
-
-                            <!-- 回合制战斗浮层 -->
-                            <div id="rpg-battle" class="rpg-battle hidden">
-                                <div class="rpg-battle-header">
-                                    <strong id="rpg-battle-enemy-name">怪物</strong>
-                                    <span id="rpg-battle-enemy-hp-text">HP 0/0</span>
-                                </div>
-                                <div class="rpg-hp-track">
-                                    <div id="rpg-battle-enemy-hp" class="rpg-hp-fill" style="width: 100%"></div>
-                                </div>
-                                <div class="rpg-battle-arena">
-                                    <canvas id="rpg-battle-sprite" width="112" height="104" class="rpg-battle-sprite"></canvas>
-                                </div>
-                                <div id="rpg-battle-log" class="rpg-battle-log"></div>
-                                <div class="rpg-battle-actions">
-                                    <button type="button" class="rpg-choice-btn primary" data-battle-action="attack">1. 普通攻击</button>
-                                    <button type="button" class="rpg-choice-btn" data-battle-action="skill">2. 重斩 (5MP)</button>
-                                    <button type="button" class="rpg-choice-btn" data-battle-action="potion">3. 喝药水</button>
-                                    <button type="button" class="rpg-choice-btn" data-battle-action="flee">4. 撤退</button>
-                                </div>
                             </div>
 
                             <!-- 结局浮层 -->
                             <div id="rpg-ending" class="rpg-ending hidden">
                                 <div class="rpg-ending-card">
-                                    <div class="rpg-ending-kicker">STORY COMPLETE</div>
+                                    <div class="rpg-ending-kicker">END OF CLOCKWORK</div>
                                     <h3 id="rpg-ending-title"></h3>
                                     <p id="rpg-ending-desc"></p>
                                     <div id="rpg-ending-list" class="rpg-ending-list"></div>
-                                    <button type="button" id="rpg-ending-replay" class="btn btn-primary">重新冒险（收集其他结局）</button>
+                                    <button type="button" id="rpg-ending-replay" class="btn btn-primary">重新回溯（收集其余结局）</button>
                                 </div>
                             </div>
                         </div>
 
                         <aside class="rpg-sidebar">
                             <div class="rpg-panel">
-                                <div class="rpg-panel-title">角色状态 <span id="rpg-hud-lv" class="pill pill-partial">Lv.1</span></div>
-                                <div class="rpg-stat-grid">
-                                    <div><span>生命 HP</span><strong id="rpg-hud-hp">80/80</strong></div>
-                                    <div><span>法力 MP</span><strong id="rpg-hud-mp">20/20</strong></div>
-                                    <div><span>攻击力</span><strong id="rpg-hud-atk">12 (木剑)</strong></div>
-                                    <div><span>金币</span><strong id="rpg-hud-gold">20</strong></div>
-                                    <div><span>药水</span><strong id="rpg-hud-potions">2</strong></div>
-                                    <div><span>结局收集</span><strong id="rpg-hud-endings">0 / 3</strong></div>
+                                <div class="rpg-panel-title">发条倒计时 <span id="rpg-hud-age" class="pill pill-partial">林夕 · 23 岁</span></div>
+                                <div class="rpg-clock-row">
+                                    <span class="rpg-clock-gear" aria-hidden="true">⚙</span>
+                                    <strong id="rpg-hud-clock" class="rpg-clock-val">04:00</strong>
+                                    <span class="rpg-clock-endings">结局 <strong id="rpg-hud-endings">0 / 4</strong></span>
                                 </div>
-                                <button type="button" id="rpg-btn-potion" class="btn btn-xs btn-secondary btn-block">喝回复药水 (+35 HP)</button>
-                            </div>
-
-                            <div class="rpg-panel">
-                                <div class="rpg-panel-title">当前任务</div>
                                 <p id="rpg-hud-quest" class="rpg-quest-text"></p>
-                                <div class="rpg-panel-title" style="margin-top: 10px;">关键道具</div>
-                                <p id="rpg-hud-items" class="rpg-quest-text">无关键道具</p>
                             </div>
 
                             <div class="rpg-panel">
-                                <div class="rpg-panel-title">操作控制</div>
-                                <div class="rpg-controls">
-                                    <div class="rpg-dpad">
-                                        <span></span>
-                                        <button type="button" class="dpad-btn" data-rpg-dir="up">▲</button>
-                                        <span></span>
-                                        <button type="button" class="dpad-btn" data-rpg-dir="left">◀</button>
-                                        <button type="button" class="dpad-btn" data-rpg-dir="down">▼</button>
-                                        <button type="button" class="dpad-btn" data-rpg-dir="right">▶</button>
-                                    </div>
-                                    <button type="button" id="rpg-btn-a" class="rpg-action-a">A 交互</button>
-                                </div>
-                                <div class="rpg-key-hint">键盘：WASD/方向键移动 · 空格/E 交互 · Esc 老板键</div>
+                                <div class="rpg-panel-title">隐藏遗物（集齐解锁隐藏真结局）</div>
+                                <div id="rpg-hud-relics" class="rpg-relic-list"></div>
+                            </div>
+
+                            <div class="rpg-panel">
+                                <div class="rpg-panel-title">字幕回看</div>
+                                <div id="rpg-story-log" class="rpg-story-log"></div>
+                                <div class="rpg-key-hint">纯鼠标操作：左键点物调查/翻页 · 右键瞬间切回发票首页</div>
                             </div>
                         </aside>
                     </div>
@@ -472,6 +441,6 @@
         </div>
     </div>
 
-    <script type="module" src="./assets/app.js?v=20261209"></script>
+    <script type="module" src="./assets/app.js?v=20261209b"></script>
 </body>
 </html>

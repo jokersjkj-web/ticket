@@ -1206,6 +1206,112 @@ body {
 .rpg-key-hint {
     font-size: 11px;
     color: #94a3b8;
+    margin-top: 8px;
+}
+
+.rpg-screen-theater {
+    aspect-ratio: 3 / 2;
+}
+
+.rpg-place-tag {
+    font-size: 12px;
+    color: #cbd5e1;
+}
+
+.rpg-dialog-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.rpg-dialog-hint {
+    font-size: 11px;
+    color: #93c5fd;
+}
+
+.rpg-clock-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #141923;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+}
+
+.rpg-clock-gear {
+    display: inline-block;
+    color: #fbbf24;
+    font-size: 16px;
+    animation: rpgSpin 6s linear infinite;
+}
+
+@keyframes rpgSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.rpg-clock-val {
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+    color: #fef08a;
+}
+
+.rpg-clock-endings {
+    margin-left: auto;
+    font-size: 12px;
+    color: #94a3b8;
+}
+
+.rpg-clock-endings strong {
+    color: #f8fafc;
+}
+
+.rpg-relic-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.rpg-relic-item {
+    font-size: 12px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: #141923;
+    color: #64748b;
+    border: 1px solid #263044;
+}
+
+.rpg-relic-item.got {
+    color: #fde68a;
+    border-color: #92400e;
+    background: rgba(180, 83, 9, 0.2);
+}
+
+.rpg-story-log {
+    max-height: 150px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+}
+
+.rpg-log-item {
+    color: #cbd5e1;
+    line-height: 1.45;
+    padding-bottom: 5px;
+    border-bottom: 1px solid #263044;
+}
+
+.rpg-log-item strong {
+    color: #93c5fd;
+}
+
+.rpg-log-empty {
+    color: #64748b;
 }
 
 .profile-hero {
