@@ -1226,6 +1226,27 @@ body {
     margin-bottom: 4px;
 }
 
+.rpg-dialog-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.rpg-dialog-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.rpg-portrait {
+    width: 56px;
+    height: 56px;
+    border-radius: 6px;
+    border: 2px solid #64748b;
+    background: #0f172a;
+    image-rendering: pixelated;
+    flex-shrink: 0;
+}
+
 .rpg-dialog-hint {
     font-size: 11px;
     color: #93c5fd;

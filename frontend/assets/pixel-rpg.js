@@ -1,8 +1,75 @@
-import { api } from "./api.js?v=20261209b";
+import { api } from "./api.js?v=20261209c";
 
 const GAME_CODE = "clockwork-bird";
-const W = 540;
-const H = 360;
+const W = 600;
+const H = 400;
+
+const SCENE_URLS = {
+    act1: "./assets/scenes/act1-apartment.jpg?v=20261209c",
+    act2: "./assets/scenes/act2-hospital.jpg?v=20261209c",
+    act3: "./assets/scenes/act3-classroom.jpg?v=20261209c",
+    act4: "./assets/scenes/act4-watchshop.jpg?v=20261209c",
+    finale: "./assets/scenes/act1-apartment.jpg?v=20261209c"
+};
+
+// Detailed 14x12 pixel matrix for the Blue Clockwork Bird
+const BIRD_SPRITE = [
+    "....kkkk......",
+    "...kbbbbk.....",
+    "..kbLLbbbk....",
+    ".kbLLbbkwbkyy.",
+    "yykbbbkkkkbyy.",
+    "y.kbbbbLLbbk..",
+    "yykbbLLbbbkk..",
+    "...kbbbbbbk...",
+    "....kkkkkk....",
+    ".....k..k.....",
+    "....kk..kk...."
+];
+const BIRD_PALETTE = {
+    k: "#0f172a",
+    b: "#2563eb",
+    L: "#93c5fd",
+    w: "#ffffff",
+    y: "#facc15"
+};
+const SILVER_PALETTE = {
+    k: "#0f172a",
+    b: "#94a3b8",
+    L: "#e2e8f0",
+    w: "#ffffff",
+    y: "#cbd5e1"
+};
+
+// Detailed 14x16 pixel matrix for portrait & characters
+const PORTRAIT_LINXI = [
+    "....kkkkkk....",
+    "...khhhhhhk...",
+    "..khhHhhhhhk..",
+    "..khksssskhk..",
+    "..khsEssEshk..",
+    "..khsssssshk..",
+    "..khspsssphk..",
+    "..khksssskhk..",
+    "...kkcccckk...",
+    "..kccwwwwcck..",
+    "..kcccccccck..",
+    "..kcccccccck.."
+];
+const PORTRAIT_FATHER = [
+    "....kkkkkk....",
+    "...kggggggk...",
+    "..kggGgggggk..",
+    "..kgksssskgk..",
+    "..kgsEssEsgk..",
+    "..kgksssskgk..",
+    "..kggmmmmggk..",
+    "...kkmmmmkk...",
+    "..kccwwwwcck..",
+    "..kcccccccck..",
+    "..kcccccccck..",
+    "..kcccccccck.."
+];
 
 const RELICS = {
     notes: { name: "修表笔记残页", act: "2021 · 医院走廊" },
@@ -173,6 +240,18 @@ export class PixelRpgGame {
         this.canvas = rootEl.querySelector("#rpg-canvas");
         this.ctx = this.canvas.getContext("2d");
         this.ctx.imageSmoothingEnabled = false;
+
+        this.portraitCanvas = rootEl.querySelector("#rpg-portrait");
+        this.portraitCtx = this.portraitCanvas ? this.portraitCanvas.getContext("2d") : null;
+        if (this.portraitCtx) this.portraitCtx.imageSmoothingEnabled = false;
+
+        // Preload crisp 16-bit pixel art scene images
+        this.sceneImages = {};
+        for (const [key, url] of Object.entries(SCENE_URLS)) {
+            const img = new Image();
+            img.src = url;
+            this.sceneImages[key] = img;
+        }
 
         this.subBox = rootEl.querySelector("#rpg-dialog");
         this.subSpeaker = rootEl.querySelector("#rpg-dialog-speaker");
@@ -357,59 +436,59 @@ export class PixelRpgGame {
         };
     }
 
-    // --- Interactive Hotspots per Act ---
+    // --- Interactive Hotspots per Act (aligned to 600x400 16-bit pixel backgrounds) ---
     getHotspots() {
         const { act, step, relics } = this.state;
         if (act === "act1") {
             return [
-                { id: "lamp", label: "旧台灯开关", x: 145, y: 158, w: 46, h: 64, key: step === 0 },
-                { id: "penholder", label: "摇晃的木笔筒", x: 222, y: 196, w: 34, h: 36, key: step === 1 },
-                { id: "clock", label: step >= 2 ? "歪斜的旧闹钟" : "旧闹钟", x: 274, y: 196, w: 38, h: 36, key: step === 2 },
-                { id: "windchime", label: "窗边蓝风铃", x: 422, y: 66, w: 44, h: 74, key: step === 3 },
-                { id: "bird1", label: "静止的蓝铁皮鸟", x: 332, y: 204, w: 40, h: 30 },
-                { id: "letter", label: "揉皱的信", x: 308, y: 232, w: 44, h: 24 },
-                { id: "rainwin", label: "雨打湿的窗", x: 336, y: 52, w: 80, h: 98 },
-                { id: "linxi1", label: "趴在桌前的林夕", x: 188, y: 210, w: 54, h: 68 }
+                { id: "lamp", label: "旧台灯开关", x: 140, y: 222, w: 54, h: 74, key: step === 0 },
+                { id: "penholder", label: "木笔筒", x: 186, y: 256, w: 24, h: 40, key: step === 1 },
+                { id: "clock", label: step >= 2 ? "歪斜的旧闹钟" : "双铃旧闹钟", x: 208, y: 256, w: 32, h: 40, key: step === 2 },
+                { id: "windchime", label: "窗边蓝风铃", x: 484, y: 40, w: 42, h: 74, key: step === 3 },
+                { id: "bird1", label: "静止的蓝铁皮鸟", x: 266, y: 274, w: 46, h: 36 },
+                { id: "letter", label: "揉皱的信", x: 242, y: 298, w: 46, h: 24 },
+                { id: "rainwin", label: "雨打湿的窗", x: 274, y: 34, w: 204, h: 118 },
+                { id: "linxi1", label: "桌前的林夕", x: 170, y: 300, w: 66, h: 86 }
             ];
         }
         if (act === "act2") {
             return [
-                { id: "bag", label: "长椅下的帆布包", x: 132, y: 238, w: 56, h: 42, key: step === 0 },
-                { id: "slip", label: "散落的挂号纸", x: 210, y: 266, w: 44, h: 28, key: step === 1 },
-                { id: "ac", label: "走廊空调出风口", x: 340, y: 54, w: 72, h: 36, key: step === 2 },
-                { id: "bird2", label: "滚出的蓝铁皮鸟", x: 270, y: 256, w: 42, h: 30, key: step === 3 },
-                { id: "desk_note", label: relics.includes("notes") ? "值班台旧本子 (已阅)" : "值班台缝隙的旧本子", x: 48, y: 162, w: 56, h: 48 },
-                { id: "door", label: "自动感应玻璃门", x: 432, y: 112, w: 72, h: 140 },
-                { id: "linxi2", label: "18 岁的林夕", x: 194, y: 176, w: 50, h: 76 }
+                { id: "bag", label: "长椅下的帆布包", x: 162, y: 276, w: 58, h: 44, key: step === 0 },
+                { id: "slip", label: "散落的挂号纸", x: 232, y: 298, w: 46, h: 26, key: step === 1 },
+                { id: "ac", label: "走廊空调出风口", x: 364, y: 80, w: 94, h: 38, key: step === 2 },
+                { id: "bird2", label: "滚出的蓝铁皮鸟", x: 292, y: 288, w: 46, h: 36, key: step === 3 },
+                { id: "desk_note", label: relics.includes("notes") ? "值班台旧本子 (已阅)" : "值班台上的旧本子", x: 58, y: 174, w: 38, h: 24 },
+                { id: "door", label: "自动感应玻璃门", x: 468, y: 86, w: 118, h: 190 },
+                { id: "linxi2", label: "18 岁的林夕", x: 222, y: 190, w: 58, h: 86 }
             ];
         }
         if (act === "act3") {
             return [
-                { id: "fan_switch", label: "讲台吊扇开关", x: 64, y: 146, w: 34, h: 44, key: step === 0 },
-                { id: "chalk", label: "讲台上的粉笔盒", x: 138, y: 180, w: 44, h: 30, key: step === 1 },
-                { id: "key_red", label: "抽屉里的红绳钥匙", x: 184, y: 210, w: 44, h: 32, key: step === 2 },
-                { id: "locker3", label: "后排 3 号储物柜", x: 426, y: 122, w: 68, h: 124, key: step === 3 },
-                { id: "pencilbox", label: relics.includes("hairspring") ? "旧铁皮文具盒 (已阅)" : "后排旧铁皮文具盒", x: 328, y: 244, w: 50, h: 30 },
-                { id: "blackboard", label: "教室黑板", x: 132, y: 60, w: 186, h: 76 },
-                { id: "linxi3", label: "13 岁的林夕", x: 266, y: 196, w: 48, h: 72 }
+                { id: "fan_switch", label: "老吊扇", x: 208, y: 10, w: 102, h: 64, key: step === 0 },
+                { id: "chalk", label: "讲台粉笔盒", x: 162, y: 174, w: 32, h: 26, key: step === 1 },
+                { id: "key_red", label: "讲台抽屉 · 红绳钥匙", x: 174, y: 198, w: 46, h: 28, key: step === 2 },
+                { id: "locker3", label: "后排 3 号储物柜", x: 518, y: 150, w: 76, h: 194, key: step === 3 },
+                { id: "pencilbox", label: relics.includes("hairspring") ? "旧铁皮文具盒 (已阅)" : "课桌上的旧铁皮文具盒", x: 314, y: 318, w: 44, h: 28 },
+                { id: "blackboard", label: "教室黑板", x: 174, y: 76, w: 250, h: 92 },
+                { id: "linxi3", label: "13 岁的林夕", x: 244, y: 204, w: 56, h: 82 }
             ];
         }
         if (act === "act4") {
             return [
-                { id: "worklamp", label: "可调式工作台灯", x: 138, y: 118, w: 56, h: 76, key: step === 0 },
-                { id: "tweezers", label: "放大镜与精密镊子", x: 214, y: 204, w: 52, h: 34, key: step === 1 },
-                { id: "winding_key", label: "蓝铁皮鸟发条旋钮", x: 280, y: 192, w: 56, h: 44, key: step === 2 },
-                { id: "folded_paper", label: relics.includes("blueprint") ? "泛黄折纸 (已收好)" : "表带下的泛黄折纸", x: 368, y: 196, w: 48, h: 34 },
-                { id: "silver_bird", label: "抽屉深处的银色铁皮鸟", x: 420, y: 244, w: 66, h: 44 },
-                { id: "wall_clocks", label: "满墙滴答作响的挂钟", x: 218, y: 42, w: 160, h: 66 },
-                { id: "linxi4", label: "打盹的 8 岁小林夕", x: 64, y: 202, w: 62, h: 68 }
+                { id: "worklamp", label: "摇臂工作台灯", x: 196, y: 148, w: 100, h: 120, key: step === 0 },
+                { id: "tweezers", label: "放大镜与精密镊子", x: 388, y: 260, w: 86, h: 42, key: step === 1 },
+                { id: "winding_key", label: "蓝铁皮鸟发条旋钮", x: 310, y: 254, w: 58, h: 44, key: step === 2 },
+                { id: "folded_paper", label: relics.includes("blueprint") ? "泛黄折纸 (已收好)" : "表带旁的泛黄折纸", x: 224, y: 268, w: 62, h: 36 },
+                { id: "silver_bird", label: "抽屉深处的银色铁皮鸟", x: 440, y: 318, w: 112, h: 66 },
+                { id: "wall_clocks", label: "满墙滴答作响的挂钟", x: 242, y: 52, w: 236, h: 134 },
+                { id: "linxi4", label: "打盹的 8 岁小林夕", x: 56, y: 246, w: 76, h: 98 }
             ];
         }
         // Finale (back to 2026, bird's POV)
         return [
-            { id: "desk_edge", label: "桌沿 · 跳下撞开底座暗扣", x: 332, y: 214, w: 96, h: 62, key: true },
-            { id: "steady_lamp", label: "快倒的台灯 · 安静稳住它", x: 145, y: 158, w: 56, h: 68, key: true },
-            { id: "linxi_final", label: "伏在桌前的林夕", x: 212, y: 196, w: 64, h: 74 }
+            { id: "desk_edge", label: "桌沿 · 跳下撞开底座暗扣", x: 266, y: 268, w: 86, h: 62, key: true },
+            { id: "steady_lamp", label: "歪斜的台灯 · 安静稳住它", x: 140, y: 222, w: 58, h: 76, key: true },
+            { id: "linxi_final", label: "伏在桌前的林夕", x: 170, y: 298, w: 68, h: 86 }
         ];
     }
 
@@ -877,6 +956,7 @@ export class PixelRpgGame {
         this.subChoices.innerHTML = "";
         this.subSpeaker.textContent = speaker;
         this.subText.textContent = "";
+        this.drawPortrait(speaker);
         this.subBox.classList.remove("hidden");
 
         // Record into story log
@@ -1100,307 +1180,239 @@ export class PixelRpgGame {
         ctx.fillText(text, bx + 7, by + 15);
     }
 
-    drawBlueBird(ctx, x, y, moving = false) {
-        const wing = moving ? (Math.floor(this.animTick / 8) % 2 === 0 ? -3 : 1) : 0;
-        ctx.fillStyle = "#2563eb";
-        ctx.fillRect(x + 4, y + 8, 22, 14);
-        ctx.fillStyle = "#60a5fa";
-        ctx.fillRect(x + 8, y + 4, 14, 10);
-        // Wing
-        ctx.fillStyle = "#93c5fd";
-        ctx.fillRect(x + 8, y + 10 + wing, 12, 6);
-        // Beak & eye
-        ctx.fillStyle = "#fbbf24";
-        ctx.fillRect(x + 24, y + 8, 6, 4);
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(x + 18, y + 7, 3, 3);
-        // Winding key on back
-        ctx.fillStyle = "#eab308";
-        ctx.fillRect(x, y + 10, 4, 6);
+    drawMatrix(ctx, matrix, palette, x, y, scale) {
+        for (let r = 0; r < matrix.length; r++) {
+            const row = matrix[r];
+            for (let c = 0; c < row.length; c++) {
+                const ch = row[c];
+                if (ch === ".") continue;
+                const col = palette[ch];
+                if (!col) continue;
+                ctx.fillStyle = col;
+                ctx.fillRect(Math.round(x + c * scale), Math.round(y + r * scale), scale, scale);
+            }
+        }
+    }
+
+    drawPortrait(speaker) {
+        if (!this.portraitCtx) return;
+        const ctx = this.portraitCtx;
+        ctx.clearRect(0, 0, 56, 56);
+        ctx.fillStyle = "#162033";
+        ctx.fillRect(0, 0, 56, 56);
+
+        if (speaker.includes("林夕")) {
+            this.drawMatrix(ctx, PORTRAIT_LINXI, {
+                k: "#0f172a", h: "#1e1b4b", H: "#4338ca", s: "#f6cfa6",
+                E: "#0f172a", p: "#fca5a5", c: "#3b82f6", w: "#f8fafc"
+            }, 0, 8, 4);
+        } else if (speaker.includes("父亲")) {
+            this.drawMatrix(ctx, PORTRAIT_FATHER, {
+                k: "#0f172a", g: "#94a3b8", G: "#e2e8f0", s: "#f0c29a",
+                E: "#0f172a", m: "#cbd5e1", c: "#92400e", w: "#fef3c7"
+            }, 0, 8, 4);
+        } else if (speaker.includes("铁皮鸟") || speaker.includes("真相") || speaker.includes("发条") || speaker.includes("遗物")) {
+            this.drawMatrix(ctx, BIRD_SPRITE, BIRD_PALETTE, 2, 10, 3.6);
+        } else {
+            // Glowing clockwork aura icon
+            ctx.fillStyle = "rgba(96, 165, 250, 0.3)";
+            ctx.fillRect(10, 10, 36, 36);
+            ctx.fillStyle = "#93c5fd";
+            ctx.fillRect(18, 18, 20, 20);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(23, 23, 10, 10);
+        }
+    }
+
+    drawBlueBird(ctx, x, y, moving = false, silver = false) {
+        const bob = moving ? (Math.floor(this.animTick / 8) % 2 === 0 ? -2 : 0) : 0;
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.fillRect(x + 4, y + 26, 30, 5);
+        this.drawMatrix(ctx, BIRD_SPRITE, silver ? SILVER_PALETTE : BIRD_PALETTE, x, y + bob, 2.8);
     }
 
     drawPerson(ctx, x, y, hairColor, coatColor, headDown = false) {
-        ctx.fillStyle = coatColor;
-        ctx.fillRect(x + 10, y + 26, 28, 34);
-        ctx.fillStyle = "#f5cfa8";
-        ctx.fillRect(x + 12, y + (headDown ? 14 : 8), 24, 18);
-        ctx.fillStyle = hairColor;
-        ctx.fillRect(x + 10, y + (headDown ? 10 : 4), 28, 10);
-        if (!headDown) {
-            ctx.fillStyle = "#1e293b";
-            ctx.fillRect(x + 16, y + 16, 3, 3);
-            ctx.fillRect(x + 28, y + 16, 3, 3);
-        }
+        ctx.fillStyle = "rgba(0,0,0,0.3)";
+        ctx.fillRect(x + 8, y + 66, 38, 8);
+        const pal = {
+            k: "#0f172a", h: hairColor, H: "#475569", s: "#f6cfa6",
+            E: headDown ? "#f6cfa6" : "#0f172a", p: "#fca5a5", c: coatColor, w: "#f8fafc"
+        };
+        this.drawMatrix(ctx, PORTRAIT_LINXI, pal, x, y + (headDown ? 8 : 0), 3.6);
+        // Legs
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(x + 14, y + 44 + (headDown ? 8 : 0), 9, 22);
+        ctx.fillRect(x + 28, y + 44 + (headDown ? 8 : 0), 9, 22);
     }
 
     drawRain(ctx, rx, ry, rw, rh) {
-        ctx.fillStyle = "rgba(186, 230, 253, 0.55)";
-        for (let i = 0; i < 16; i++) {
-            const x = rx + ((i * 19 + this.animTick * 2) % rw);
-            const y = ry + ((i * 23 + this.animTick * 4) % rh);
-            ctx.fillRect(x, y, 2, 7);
+        ctx.fillStyle = "rgba(186, 230, 253, 0.45)";
+        for (let i = 0; i < 22; i++) {
+            const x = rx + ((i * 23 + this.animTick * 2) % rw);
+            const y = ry + ((i * 29 + this.animTick * 5) % rh);
+            ctx.fillRect(x, y, 2, 8);
         }
+    }
+
+    drawSceneBg(ctx, key) {
+        const img = this.sceneImages[key];
+        if (img && img.complete && img.naturalWidth > 0) {
+            ctx.drawImage(img, 0, 0, W, H);
+            return true;
+        }
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(0, 0, W, H);
+        return false;
     }
 
     drawAct1Apartment(ctx, isFinale) {
+        this.drawSceneBg(ctx, "act1");
         const lit = isFinale || this.state.step >= 1;
-        // Wall & floor
-        ctx.fillStyle = lit ? "#2b3248" : "#181d2c";
-        ctx.fillRect(0, 0, W, 240);
-        ctx.fillStyle = lit ? "#3b2f2a" : "#221b18";
-        ctx.fillRect(0, 240, W, 120);
 
-        // Rainy window
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(336, 52, 82, 98);
-        ctx.strokeStyle = "#64748b";
-        ctx.lineWidth = 4;
-        ctx.strokeRect(336, 52, 82, 98);
-        this.drawRain(ctx, 340, 56, 74, 90);
+        // Animated rain streaks across window
+        this.drawRain(ctx, 282, 42, 240, 108);
 
-        // Blue windchime
-        const sway = this.state.step >= 3 ? Math.sin(this.animTick * 0.2) * 4 : Math.sin(this.animTick * 0.05) * 1.5;
-        ctx.fillStyle = "#38bdf8";
-        ctx.fillRect(436 + sway, 72, 16, 14);
-        ctx.fillStyle = "#bae6fd";
-        ctx.fillRect(442 + sway, 86, 4, 34);
-
-        // Desk
-        ctx.fillStyle = lit ? "#7c4d32" : "#4a2e1e";
-        ctx.fillRect(120, 224, 290, 22);
-        ctx.fillStyle = lit ? "#5c3823" : "#362014";
-        ctx.fillRect(136, 246, 16, 72);
-        ctx.fillRect(380, 246, 16, 72);
-
-        // Lamp
-        ctx.fillStyle = "#94a3b8";
-        ctx.fillRect(164, 186, 6, 38);
-        ctx.fillStyle = lit ? "#fef08a" : "#475569";
-        ctx.fillRect(150, 162, 34, 24);
-        if (lit) {
-            ctx.fillStyle = "rgba(254, 240, 138, 0.14)";
-            ctx.beginPath();
-            ctx.arc(168, 200, 115, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        // Pen holder
-        ctx.fillStyle = "#a16207";
-        if (this.state.step >= 2) {
-            ctx.fillRect(222, 214, 28, 12);
+        // If lamp not yet turned on, dim the room dramatically
+        if (!lit) {
+            ctx.fillStyle = "rgba(8, 12, 26, 0.62)";
+            ctx.fillRect(0, 0, W, H);
         } else {
-            ctx.fillRect(230, 198, 16, 26);
+            // Soft warm pulsing lamp aura
+            const glow = 0.14 + Math.sin(this.animTick * 0.06) * 0.03;
+            const g = ctx.createRadialGradient(178, 252, 8, 178, 252, 130);
+            g.addColorStop(0, `rgba(254, 240, 138, ${glow})`);
+            g.addColorStop(1, "rgba(254, 240, 138, 0)");
+            ctx.fillStyle = g;
+            ctx.fillRect(40, 120, 280, 260);
         }
 
-        // Old alarm clock
-        ctx.fillStyle = "#e2e8f0";
-        const tilt = this.state.step >= 2 ? 4 : 0;
-        ctx.fillRect(278 + tilt, 202, 26, 22);
-        ctx.fillStyle = "#ef4444";
-        ctx.fillRect(284 + tilt, 209, 14, 4);
+        // Windchime shimmer when rung
+        if (this.state.step >= 3) {
+            const pulse = (Math.sin(this.animTick * 0.2) + 1) / 2;
+            ctx.strokeStyle = `rgba(125, 211, 252, ${0.4 + pulse * 0.5})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(504, 72, 16 + pulse * 10, 0, Math.PI * 2);
+            ctx.stroke();
+        }
 
-        // Crumpled letter
+        // Crumpled letter & Blue Clockwork Bird on right side of desk
         ctx.fillStyle = "#f1f5f9";
-        ctx.fillRect(314, 232, 30, 12);
+        ctx.fillRect(246, 302, 34, 14);
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(250, 306, 22, 2);
+        ctx.fillRect(250, 310, 16, 2);
+        this.drawBlueBird(ctx, 268, 272, isFinale);
 
-        // Lin Xi (23)
-        this.drawPerson(ctx, 194, 206, "#1e1b4b", "#475569", this.state.step < 3 && !isFinale);
-
-        // Blue clockwork bird
-        this.drawBlueBird(ctx, 338, 200, isFinale);
+        // Lin Xi (23) sitting at desk
+        this.drawPerson(ctx, 178, 304, "#1e1b4b", "#475569", this.state.step < 3 && !isFinale);
     }
 
     drawAct2Hospital(ctx) {
-        // Hospital corridor wall & tiled floor
-        ctx.fillStyle = "#cbd5e1";
-        ctx.fillRect(0, 0, W, 140);
-        ctx.fillStyle = "#94a3b8";
-        ctx.fillRect(0, 140, W, 100);
-        ctx.fillStyle = "#e2e8f0";
-        ctx.fillRect(0, 240, W, 120);
+        this.drawSceneBg(ctx, "act2");
 
-        // Fluorescent ceiling light
-        ctx.fillStyle = "#f8fafc";
-        ctx.fillRect(160, 22, 140, 10);
-
-        // AC unit
-        ctx.fillStyle = "#f1f5f9";
-        ctx.fillRect(344, 58, 66, 26);
-        ctx.fillStyle = "#64748b";
-        ctx.fillRect(350, 74, 54, 6);
-
-        // Nurse desk & hidden notebook
-        ctx.fillStyle = "#64748b";
-        ctx.fillRect(32, 166, 78, 76);
-        ctx.fillStyle = "#fde68a";
-        ctx.fillRect(58, 174, 24, 18);
-
-        // Auto sliding glass door
-        ctx.fillStyle = "#1e293b";
-        ctx.fillRect(432, 114, 72, 128);
-        const openOffset = this.state.step >= 3 ? 28 : 0;
-        ctx.fillStyle = "#7dd3fc";
-        ctx.fillRect(436 - openOffset, 118, 30, 120);
-        ctx.fillRect(470 + openOffset, 118, 30, 120);
+        // Sliding glass door open effect when AC wind triggers sensor
         if (this.state.step >= 3) {
-            ctx.fillStyle = "rgba(167, 243, 208, 0.35)";
-            ctx.fillRect(436, 118, 64, 120);
+            ctx.fillStyle = "#0c241d";
+            ctx.fillRect(482, 98, 92, 172);
+            ctx.fillStyle = "rgba(110, 231, 183, 0.22)";
+            ctx.fillRect(482, 98, 92, 172);
+            // Floating summer night breeze particles
+            ctx.fillStyle = "rgba(167, 243, 208, 0.7)";
+            for (let i = 0; i < 8; i++) {
+                const bx = 560 - ((this.animTick * 3 + i * 38) % 280);
+                const by = 170 + Math.sin(this.animTick * 0.08 + i) * 35;
+                ctx.fillRect(bx, by, 10, 2);
+            }
         }
 
-        // Corridor bench
-        ctx.fillStyle = "#78350f";
-        ctx.fillRect(140, 224, 144, 16);
-        ctx.fillRect(152, 240, 10, 24);
-        ctx.fillRect(264, 240, 10, 24);
+        // Lin Xi (18) on wooden bench
+        this.drawPerson(ctx, 224, 198, "#1e1b4b", "#3b82f6", false);
 
-        // Lin Xi (18)
-        this.drawPerson(ctx, 196, 174, "#1e1b4b", "#3b82f6", false);
-
-        // Canvas bag
+        // Canvas bag under bench
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(164, 282, 52, 34);
         ctx.fillStyle = "#d97706";
-        ctx.fillRect(138, 244, 44, 30);
+        ctx.fillRect(166, 284, 48, 30);
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillRect(168, 294, 44, 4);
 
-        // Registration slip
-        const slipX = this.state.step >= 3 ? 410 : (this.state.step >= 2 ? 290 : 216);
+        // Registration slip blowing toward door
+        const slipX = this.state.step >= 3 ? 446 : (this.state.step >= 2 ? 320 : 238);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(slipX - 1, 303, 30, 16);
         ctx.fillStyle = "#ffffff";
-        ctx.fillRect(slipX, 272, 26, 14);
+        ctx.fillRect(slipX, 304, 28, 14);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(slipX + 4, 308, 18, 2);
 
-        // Blue bird
+        // Blue bird peeking/rolling out
         if (this.state.step >= 1) {
-            this.drawBlueBird(ctx, this.state.step >= 3 ? 274 : 152, 254, this.state.step >= 3);
+            this.drawBlueBird(ctx, this.state.step >= 3 ? 294 : 182, 286, this.state.step >= 3);
         }
     }
 
     drawAct3Classroom(ctx) {
-        // Wall & wooden floor
-        ctx.fillStyle = "#334155";
-        ctx.fillRect(0, 0, W, 220);
-        ctx.fillStyle = "#785336";
-        ctx.fillRect(0, 220, W, 140);
+        this.drawSceneBg(ctx, "act3");
+        // Rain on far-left classroom windows
+        this.drawRain(ctx, 12, 60, 110, 190);
 
-        // Rainy window left
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(14, 48, 42, 92);
-        this.drawRain(ctx, 16, 52, 38, 84);
+        // Spinning ceiling fan effect when turned on
+        if (this.state.step >= 1) {
+            const spin = Math.sin(this.animTick * 0.45) * 44;
+            ctx.fillStyle = "rgba(226, 232, 240, 0.65)";
+            ctx.fillRect(256 - Math.abs(spin), 46, Math.abs(spin) * 2, 5);
+        }
 
-        // Blackboard
-        ctx.fillStyle = "#14532d";
-        ctx.fillRect(132, 60, 186, 76);
-        ctx.strokeStyle = "#92400e";
-        ctx.lineWidth = 4;
-        ctx.strokeRect(132, 60, 186, 76);
-        ctx.fillStyle = "#e2e8f0";
-        ctx.fillRect(148, 76, 86, 4);
-        ctx.fillRect(148, 92, 62, 4);
-
-        // Ceiling fan
-        const blade = this.state.step >= 1 ? Math.sin(this.animTick * 0.4) * 32 : 28;
-        ctx.fillStyle = "#cbd5e1";
-        ctx.fillRect(226 - Math.abs(blade), 26, Math.abs(blade) * 2, 6);
-
-        // Fan switch
-        ctx.fillStyle = "#e2e8f0";
-        ctx.fillRect(72, 156, 16, 24);
-        ctx.fillStyle = this.state.step >= 1 ? "#22c55e" : "#ef4444";
-        ctx.fillRect(76, 162, 8, 8);
-
-        // Teacher's podium
-        ctx.fillStyle = "#854d0e";
-        ctx.fillRect(126, 196, 108, 44);
-        // Chalk box
-        ctx.fillStyle = "#f8fafc";
-        ctx.fillRect(146, this.state.step >= 2 ? 236 : 184, 28, 14);
-        // Red-string key
+        // Red-string key appearing when drawer opens
         if (this.state.step >= 2) {
-            ctx.fillStyle = "#facc15";
-            ctx.fillRect(this.state.step >= 3 ? 226 : 196, 224, 16, 8);
+            const kx = this.state.step >= 3 ? 228 : 190;
+            const ky = this.state.step >= 3 ? 256 : 210;
             ctx.fillStyle = "#ef4444";
-            ctx.fillRect(this.state.step >= 3 ? 218 : 188, 226, 8, 4);
+            ctx.fillRect(kx - 10, ky + 3, 12, 4);
+            ctx.fillStyle = "#facc15";
+            ctx.fillRect(kx, ky, 18, 10);
+            ctx.fillStyle = "#0f172a";
+            ctx.fillRect(kx + 3, ky + 3, 4, 4);
         }
 
-        // Student desks & hidden pencil box
-        ctx.fillStyle = "#9a6b42";
-        ctx.fillRect(318, 240, 74, 34);
-        ctx.fillStyle = "#38bdf8";
-        ctx.fillRect(338, 248, 30, 14);
-
-        // Back locker #3
-        ctx.fillStyle = "#64748b";
-        ctx.fillRect(426, 122, 68, 124);
-        ctx.strokeStyle = "#334155";
-        ctx.lineWidth = 3;
-        ctx.strokeRect(426, 122, 68, 124);
+        // Back locker #3 opened showing the blue bird
         if (this.state.step >= 3) {
-            ctx.fillStyle = "#1e293b";
-            ctx.fillRect(434, 134, 52, 100);
-            this.drawBlueBird(ctx, 444, 196, false);
+            ctx.fillStyle = "#0f172a";
+            ctx.fillRect(528, 174, 52, 92);
+            ctx.fillStyle = "rgba(147, 197, 253, 0.25)";
+            ctx.fillRect(528, 174, 52, 92);
+            this.drawBlueBird(ctx, 534, 224, true);
         }
 
-        // Lin Xi (13)
-        this.drawPerson(ctx, this.state.step >= 3 ? 344 : 268, 192, "#1e1b4b", "#1d4ed8", false);
+        // Lin Xi (13) in classroom aisle
+        this.drawPerson(ctx, this.state.step >= 3 ? 416 : 246, 206, "#1e1b4b", "#2563eb", false);
     }
 
     drawAct4WatchShop(ctx) {
+        this.drawSceneBg(ctx, "act4");
         const lit = this.state.step >= 1;
-        // Warm wooden shop
-        ctx.fillStyle = lit ? "#4a3325" : "#2f2017";
-        ctx.fillRect(0, 0, W, 230);
-        ctx.fillStyle = "#3b261a";
-        ctx.fillRect(0, 230, W, 130);
 
-        // Wall clocks
-        for (let i = 0; i < 3; i++) {
-            const cx = 242 + i * 52;
-            ctx.fillStyle = "#fde68a";
-            ctx.fillRect(cx - 14, 54, 28, 28);
-            ctx.strokeStyle = "#92400e";
-            ctx.lineWidth = 3;
-            ctx.strokeRect(cx - 14, 54, 28, 28);
-            const hand = Math.floor(this.animTick / 20 + i) % 2 === 0 ? 8 : -8;
-            ctx.fillStyle = "#1e293b";
-            ctx.fillRect(cx - 1, 66, 2, -9);
-            ctx.fillRect(cx, 66, hand, 2);
+        if (!lit) {
+            ctx.fillStyle = "rgba(18, 12, 8, 0.45)";
+            ctx.fillRect(0, 0, W, H);
+        } else {
+            // Floating golden dust motes in warm lamp beam
+            ctx.fillStyle = "rgba(254, 240, 138, 0.65)";
+            for (let i = 0; i < 12; i++) {
+                const dx = 220 + ((i * 27 + Math.sin(this.animTick * 0.03 + i) * 18) % 200);
+                const dy = 160 + ((i * 19 + this.animTick * 0.3) % 120);
+                ctx.fillRect(dx, dy, 2, 2);
+            }
         }
 
-        // Workbench
-        ctx.fillStyle = "#7c4d32";
-        ctx.fillRect(126, 212, 344, 30);
-        ctx.fillStyle = "#5c3823";
-        ctx.fillRect(140, 242, 316, 56);
+        // Blue clockwork bird right on the green cutting mat
+        this.drawBlueBird(ctx, 318, 254, this.state.step >= 3, false);
 
-        // Work lamp
-        ctx.fillStyle = "#cbd5e1";
-        ctx.fillRect(156, 148, 8, 64);
-        ctx.fillStyle = lit ? "#fef08a" : "#64748b";
-        ctx.fillRect(144, 128, 38, 22);
-        if (lit) {
-            ctx.fillStyle = "rgba(254, 240, 138, 0.16)";
-            ctx.beginPath();
-            ctx.arc(290, 200, 135, 0, Math.PI * 2);
-            ctx.fill();
-        }
+        // Silver unfinished bird inside the open lower-right drawer
+        this.drawBlueBird(ctx, 476, 330, false, true);
 
-        // Father behind bench
-        this.drawPerson(ctx, 272, 132, "#cbd5e1", "#78350f", false);
-
-        // Tweezers
-        ctx.fillStyle = "#e2e8f0";
-        ctx.fillRect(226, 216, 28, 4);
-
-        // Blue bird on bench
-        this.drawBlueBird(ctx, 290, 196, this.state.step >= 3);
-
-        // Folded blueprint paper
-        ctx.fillStyle = "#fef3c7";
-        ctx.fillRect(374, 204, 32, 18);
-
-        // Silver unfinished bird in drawer
-        ctx.fillStyle = "#94a3b8";
-        ctx.fillRect(428, 254, 48, 26);
-        ctx.fillStyle = "#e2e8f0";
-        ctx.fillRect(438, 260, 20, 12);
-
-        // Sleeping 8-year-old Lin Xi
-        this.drawPerson(ctx, 68, 202, "#1e1b4b", "#f472b6", true);
+        // Sleeping 8-year-old Lin Xi near the small wooden stool on the left
+        this.drawPerson(ctx, 64, 256, "#1e1b4b", "#ec4899", true);
     }
 }

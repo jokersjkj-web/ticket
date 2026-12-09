@@ -1,5 +1,5 @@
-import { api, getToken, setToken } from "./api.js?v=20261209b";
-import { PixelRpgGame } from "./pixel-rpg.js?v=20261209b";
+import { api, getToken, setToken } from "./api.js?v=20261209c";
+import { PixelRpgGame } from "./pixel-rpg.js?v=20261209c";
 
 const state = {
     user: null,
