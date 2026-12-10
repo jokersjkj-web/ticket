@@ -21,6 +21,7 @@ public class InvoiceService extends ServiceImpl<InvoiceMapper, Invoice> {
             wrapper.and(q -> q.like(Invoice::getInvoiceNo, trimmed)
                     .or().like(Invoice::getProductName, trimmed)
                     .or().like(Invoice::getSpecification, trimmed)
+                    .or().like(Invoice::getUnit, trimmed)
                     .or().like(Invoice::getRemark, trimmed));
         }
 

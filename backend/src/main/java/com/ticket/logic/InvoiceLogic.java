@@ -90,6 +90,7 @@ public class InvoiceLogic {
         invoice.setInvoiceNo(request.getInvoiceNo().trim());
         invoice.setProductName(request.getProductName().trim());
         invoice.setSpecification(request.getSpecification() == null ? "" : request.getSpecification().trim());
+        invoice.setUnit(this.normalizeUnit(request.getUnit()));
         invoice.setTotalQuantity(request.getTotalQuantity().setScale(2, RoundingMode.HALF_UP));
         invoice.setUsedQuantity(ZERO);
         invoice.setUsageStatus(InvoiceUsageStatus.UNUSED.name());
@@ -104,13 +105,15 @@ public class InvoiceLogic {
         Invoice invoice = this.requireOwnedInvoice(id, userId);
         BigDecimal newTotal = request.getTotalQuantity().setScale(2, RoundingMode.HALF_UP);
         BigDecimal usedQuantity = invoice.getUsedQuantity() == null ? ZERO : invoice.getUsedQuantity();
+        String unit = this.normalizeUnit(request.getUnit());
         if (newTotal.compareTo(usedQuantity) < 0) {
-            throw new BusinessException("总数量不能小于已出数量（已出 " + usedQuantity.stripTrailingZeros().toPlainString() + "）");
+            throw new BusinessException("总数量不能小于已出数量（已出 " + usedQuantity.stripTrailingZeros().toPlainString() + " " + unit + "）");
         }
 
         invoice.setInvoiceNo(request.getInvoiceNo().trim());
         invoice.setProductName(request.getProductName().trim());
         invoice.setSpecification(request.getSpecification() == null ? "" : request.getSpecification().trim());
+        invoice.setUnit(unit);
         invoice.setTotalQuantity(newTotal);
         invoice.setUsageStatus(InvoiceUsageStatus.resolve(newTotal, usedQuantity).name());
         invoice.setRemark(request.getRemark() == null ? "" : request.getRemark().trim());
@@ -130,7 +133,8 @@ public class InvoiceLogic {
             throw new BusinessException("该记录数量已全部出完");
         }
         if (delta.compareTo(remaining) > 0) {
-            throw new BusinessException("本次出库数量不能超过剩余数量（剩余 " + remaining.stripTrailingZeros().toPlainString() + "）");
+            String unit = this.normalizeUnit(invoice.getUnit());
+            throw new BusinessException("本次出库数量不能超过剩余数量（剩余 " + remaining.stripTrailingZeros().toPlainString() + " " + unit + "）");
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -321,6 +325,7 @@ public class InvoiceLogic {
         vo.setInvoiceNo(invoice.getInvoiceNo());
         vo.setProductName(invoice.getProductName());
         vo.setSpecification(invoice.getSpecification());
+        vo.setUnit(this.normalizeUnit(invoice.getUnit()));
         vo.setTotalQuantity(total);
         vo.setUsedQuantity(used);
         vo.setRemainingQuantity(total.subtract(used).setScale(2, RoundingMode.HALF_UP));
@@ -331,5 +336,12 @@ public class InvoiceLogic {
         vo.setCreatedAt(invoice.getCreatedAt());
         vo.setUpdatedAt(invoice.getUpdatedAt());
         return vo;
+    }
+
+    private String normalizeUnit(String unit) {
+        if (unit == null || unit.isBlank()) {
+            return "个";
+        }
+        return unit.trim();
     }
 }

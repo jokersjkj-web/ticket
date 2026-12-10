@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>票据管家 · 发票数量进出管理</title>
-    <link rel="stylesheet" href="./assets/styles.css?v=20261209d">
+    <link rel="stylesheet" href="./assets/styles.css?v=20261210">
 </head>
 <body>
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -347,6 +347,26 @@
                         <input type="number" name="totalQuantity" step="any" min="0.01" placeholder="例如：100" required>
                     </label>
                 </div>
+                <div class="form-grid">
+                    <label class="field">
+                        <span>单位 *</span>
+                        <select name="unitSelect" id="invoice-unit-select" required>
+                            <option value="个">个</option>
+                            <option value="平米">平米</option>
+                            <option value="卷">卷</option>
+                            <option value="件">件</option>
+                            <option value="箱">箱</option>
+                            <option value="套">套</option>
+                            <option value="米">米</option>
+                            <option value="公斤">公斤</option>
+                            <option value="__custom__">其他（自定义）</option>
+                        </select>
+                    </label>
+                    <label class="field hidden" id="invoice-unit-custom-wrap">
+                        <span>自定义单位 *</span>
+                        <input type="text" name="unitCustom" id="invoice-unit-custom" placeholder="例如：张、块、吨、包" maxlength="32">
+                    </label>
+                </div>
                 <label class="field">
                     <span>备注（可选）</span>
                     <textarea name="remark" rows="2" placeholder="批次、供应商或其他说明" maxlength="500"></textarea>
@@ -446,6 +466,6 @@
         </div>
     </div>
 
-    <script type="module" src="./assets/app.js?v=20261209d"></script>
+    <script type="module" src="./assets/app.js?v=20261210"></script>
 </body>
 </html>

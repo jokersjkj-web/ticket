@@ -12,6 +12,7 @@ public class InvoiceVO {
     private String invoiceNo;
     private String productName;
     private String specification;
+    private String unit;
     private BigDecimal totalQuantity;
     private BigDecimal usedQuantity;
     private BigDecimal remainingQuantity;

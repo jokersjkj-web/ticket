@@ -23,6 +23,9 @@ public class InvoiceSaveRequest {
     @Size(max = 120, message = "规格不能超过 120 个字符")
     private String specification;
 
+    @Size(max = 32, message = "单位不能超过 32 个字符")
+    private String unit;
+
     @NotNull(message = "数量不能为空")
     @DecimalMin(value = "0.01", message = "数量必须大于 0")
     @Digits(integer = 10, fraction = 2, message = "数量最多保留两位小数")

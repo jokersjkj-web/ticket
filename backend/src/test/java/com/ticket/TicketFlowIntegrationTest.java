@@ -69,12 +69,14 @@ class TicketFlowIntegrationTest {
                                   "invoiceNo": "INV-20261202-001",
                                   "productName": "产品A",
                                   "specification": "500ml/箱",
+                                  "unit": "平米",
                                   "totalQuantity": 100,
                                   "remark": "首批进货"
                                 }
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.usageStatus").value("UNUSED"))
+                .andExpect(jsonPath("$.data.unit").value("平米"))
                 .andExpect(jsonPath("$.data.remainingQuantity").value(100))
                 .andReturn();
         long invoiceId = objectMapper.readTree(createResult.getResponse().getContentAsString())

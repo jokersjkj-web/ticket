@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS invoice_record (
     invoice_no VARCHAR(64) NOT NULL,
     product_name VARCHAR(120) NOT NULL,
     specification VARCHAR(120) DEFAULT '',
+    unit VARCHAR(32) NOT NULL DEFAULT '个',
     total_quantity DECIMAL(12, 2) NOT NULL,
     used_quantity DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
     usage_status VARCHAR(16) NOT NULL DEFAULT 'UNUSED',

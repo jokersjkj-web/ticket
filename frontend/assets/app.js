@@ -1,5 +1,7 @@
-import { api, getToken, setToken } from "./api.js?v=20261209d";
+import { api, getToken, setToken } from "./api.js?v=20261210";
 import { PixelRpgGame } from "./pixel-rpg.js?v=20261209d";
+
+const PRESET_UNITS = ["个", "平米", "卷", "件", "箱", "套", "米", "公斤"];
 
 const state = {
     user: null,
@@ -45,6 +47,9 @@ const els = {
     invoiceModal: document.getElementById("invoice-modal"),
     invoiceModalTitle: document.getElementById("invoice-modal-title"),
     invoiceForm: document.getElementById("invoice-form"),
+    unitSelect: document.getElementById("invoice-unit-select"),
+    unitCustomWrap: document.getElementById("invoice-unit-custom-wrap"),
+    unitCustomInput: document.getElementById("invoice-unit-custom"),
     usageModal: document.getElementById("usage-modal"),
     usageForm: document.getElementById("usage-form"),
     usageInvoiceTitle: document.getElementById("usage-invoice-title"),
@@ -278,6 +283,7 @@ function renderInvoices(items) {
         const total = Number(inv.totalQuantity || 0);
         const used = Number(inv.usedQuantity || 0);
         const remaining = Number(inv.remainingQuantity || 0);
+        const unit = escapeHtml(inv.unit || "个");
         const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
         const barClass = inv.usageStatus === "PARTIAL" ? "progress-fill partial" : "progress-fill";
         const quickBtnLabel = inv.usageStatus === "USED" ? "重置未用" : "一键出完";
@@ -289,6 +295,7 @@ function renderInvoices(items) {
                         <span class="invoice-title">${escapeHtml(inv.productName)}</span>
                         ${statusBadge(inv.usageStatus)}
                         ${inv.specification ? `<span class="tag">规格：${escapeHtml(inv.specification)}</span>` : ""}
+                        <span class="tag">单位：${unit}</span>
                     </div>
                     <div class="invoice-meta">
                         <span>发票号码：${escapeHtml(inv.invoiceNo)}</span>
@@ -296,8 +303,8 @@ function renderInvoices(items) {
                     </div>
                     ${inv.remark ? `<div class="invoice-remark">备注：${escapeHtml(inv.remark)}</div>` : ""}
                     <div class="quota-row">
-                        <span>已出 ${fmtQty(used)} / 总数 ${fmtQty(total)} (${pct}%)</span>
-                        <span class="quota-remaining">剩余 ${fmtQty(remaining)}</span>
+                        <span>已出 ${fmtQty(used)} ${unit} / 总数 ${fmtQty(total)} ${unit} (${pct}%)</span>
+                        <span class="quota-remaining">剩余 ${fmtQty(remaining)} ${unit}</span>
                     </div>
                     <div class="progress-track">
                         <div class="${barClass}" style="width: ${pct}%"></div>
@@ -305,8 +312,8 @@ function renderInvoices(items) {
                 </div>
                 <div class="invoice-side">
                     <div class="amount-box">
-                        <div class="amount-total">${fmtQty(remaining)}</div>
-                        <div class="amount-sub">剩余 / 共 ${fmtQty(total)}</div>
+                        <div class="amount-total">${fmtQty(remaining)} <span class="amount-unit">${unit}</span></div>
+                        <div class="amount-sub">剩余 / 共 ${fmtQty(total)} ${unit}</div>
                     </div>
                     <div class="card-actions">
                         ${inv.hasImage ? `<button type="button" class="btn btn-xs btn-ghost" data-action="view-image">查看票图</button>` : ""}
@@ -330,6 +337,27 @@ async function loadInvoices() {
     renderInvoices(data.items);
 }
 
+function syncUnitCustomField() {
+    const isCustom = els.unitSelect.value === "__custom__";
+    els.unitCustomWrap.classList.toggle("hidden", !isCustom);
+    els.unitCustomInput.required = isCustom;
+    if (!isCustom) {
+        els.unitCustomInput.value = "";
+    }
+}
+
+function setEditorUnit(unit) {
+    const val = (unit || "个").trim();
+    if (PRESET_UNITS.includes(val)) {
+        els.unitSelect.value = val;
+        els.unitCustomInput.value = "";
+    } else {
+        els.unitSelect.value = "__custom__";
+        els.unitCustomInput.value = val;
+    }
+    syncUnitCustomField();
+}
+
 async function openInvoiceEditor(invoice) {
     els.invoiceForm.reset();
     state.pendingImageFile = null;
@@ -345,6 +373,7 @@ async function openInvoiceEditor(invoice) {
         els.invoiceForm.elements.specification.value = invoice.specification || "";
         els.invoiceForm.elements.totalQuantity.value = Number(invoice.totalQuantity);
         els.invoiceForm.elements.remark.value = invoice.remark || "";
+        setEditorUnit(invoice.unit);
         openModal(els.invoiceModal);
 
         if (invoice.hasImage) {
@@ -360,6 +389,7 @@ async function openInvoiceEditor(invoice) {
     } else {
         els.invoiceModalTitle.textContent = "录入发票";
         els.invoiceForm.elements.id.value = "";
+        setEditorUnit("个");
         openModal(els.invoiceModal);
     }
 }
@@ -388,11 +418,12 @@ function renderUsageModalHeader(invoice) {
     const remaining = Number(invoice.remainingQuantity || 0);
     const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
 
+    const unit = invoice.unit || "个";
     const specText = invoice.specification ? ` · ${invoice.specification}` : "";
     els.usageInvoiceTitle.textContent = `${invoice.productName}${specText}（票号：${invoice.invoiceNo}）`;
-    els.usageTotal.textContent = fmtQty(total);
-    els.usageUsed.textContent = fmtQty(used);
-    els.usageRemaining.textContent = fmtQty(remaining);
+    els.usageTotal.textContent = `${fmtQty(total)} ${unit}`;
+    els.usageUsed.textContent = `${fmtQty(used)} ${unit}`;
+    els.usageRemaining.textContent = `${fmtQty(remaining)} ${unit}`;
     els.usageProgressBar.style.width = `${pct}%`;
     els.usageProgressBar.className = invoice.usageStatus === "PARTIAL" ? "progress-fill partial" : "progress-fill";
 
@@ -416,10 +447,11 @@ async function loadUsageLogs(invoiceId) {
         els.usageLogList.innerHTML = `<div class="usage-log-meta">暂无出库记录</div>`;
         return;
     }
+    const unit = escapeHtml(state.activeUsageInvoice?.unit || "个");
     els.usageLogList.innerHTML = logs.map(log => `
         <div class="usage-log-item">
             <div>
-                <div class="usage-log-amount">出库 -${fmtQty(log.quantity)}</div>
+                <div class="usage-log-amount">出库 -${fmtQty(log.quantity)} ${unit}</div>
                 <div class="usage-log-meta">${escapeHtml(log.createdAt || "")}${log.remark ? " · " + escapeHtml(log.remark) : ""}</div>
             </div>
             <button type="button" class="btn btn-xs btn-danger-ghost" data-revert-log="${log.id}">撤销</button>
@@ -615,15 +647,32 @@ function bindEvents() {
         showEditorImagePreview(state.editorPreviewUrl, `${processed.name} (${kb} KB)`);
     });
 
+    // Unit select toggle
+    els.unitSelect.addEventListener("change", () => {
+        syncUnitCustomField();
+        if (els.unitSelect.value === "__custom__") {
+            els.unitCustomInput.focus();
+        }
+    });
+
     // Save invoice
     els.invoiceForm.addEventListener("submit", async e => {
         e.preventDefault();
         const f = e.currentTarget.elements;
         const id = f.id.value;
+        const unit = els.unitSelect.value === "__custom__"
+            ? els.unitCustomInput.value.trim()
+            : els.unitSelect.value;
+        if (!unit) {
+            toast("请填写自定义单位", "error");
+            els.unitCustomInput.focus();
+            return;
+        }
         const body = {
             invoiceNo: f.invoiceNo.value.trim(),
             productName: f.productName.value.trim(),
             specification: f.specification.value.trim(),
+            unit,
             totalQuantity: Number(f.totalQuantity.value),
             remark: f.remark.value.trim()
         };

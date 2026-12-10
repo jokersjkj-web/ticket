@@ -23,6 +23,8 @@ public class Invoice {
 
     private String specification;
 
+    private String unit;
+
     private BigDecimal totalQuantity;
 
     private BigDecimal usedQuantity;
