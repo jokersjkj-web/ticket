@@ -1,9 +1,18 @@
-import { api } from "./api.js?v=20261211b";
+import { api } from "./api.js?v=20261211c";
 
 const GAME_CODE = "cat-kitchen-v2";
 const W = 720;
-const H = 420;
+const H = 405;
 const DAY_DURATION = 75;
+
+const ASSETS = {
+    bgDining: "./assets/bakery/bg-cafe.jpg?v=20261211c",
+    bgKitchen: "./assets/bakery/bg-kitchen.jpg?v=20261211c",
+    pudding: "./assets/bakery/cat-pudding.png?v=20261211c",
+    marshmallow: "./assets/bakery/cat-marshmallow.png?v=20261211c",
+    mochi: "./assets/bakery/cat-mochi.png?v=20261211c",
+    sesame: "./assets/bakery/cat-sesame.png?v=20261211c"
+};
 
 const DISHES = {
     cake: { id: "cake", name: "香草蛋糕", icon: "🍰", price: 25 },
@@ -11,20 +20,20 @@ const DISHES = {
     latte: { id: "latte", name: "云朵拿铁", icon: "☕", price: 32 }
 };
 
-const ANIMAL_TYPES = [
-    { id: "shiba", name: "阿柴", body: "#f4a261", ear: "#e76f51", belly: "#fff3e0", hat: "#3b82f6" },
-    { id: "bunny", name: "绒绒", body: "#fff7f2", ear: "#f9c6d3", belly: "#ffffff", hat: "#f472b6" },
-    { id: "bear", name: "胖达", body: "#b5835a", ear: "#8d5b34", belly: "#f3d5b5", hat: "#fbbf24" },
-    { id: "panda", name: "团子", body: "#d96b38", ear: "#5c2c16", belly: "#fff1e6", hat: "#22c55e" }
+const GUEST_PROFILES = [
+    { id: "pudding", name: "布丁", sprite: "pudding" },
+    { id: "marshmallow", name: "棉花糖", sprite: "marshmallow" },
+    { id: "mochi", name: "年糕", sprite: "mochi" },
+    { id: "sesame", name: "芝麻", sprite: "sesame" }
 ];
 
 const UPGRADES = [
-    { id: "auto_chopper", name: "自动切果机", icon: "⚙️", cost: 90, desc: "后厨台面新增自动切果机，每 4 秒自动切好一份草莓" },
-    { id: "dual_oven", name: "双槽防糊快烤炉", icon: "🔥", cost: 130, desc: "烤箱升级双槽、速度翻倍，且烤好自动保温永不烤糊" },
-    { id: "conveyor", name: "传菜传送带", icon: "🛎️", cost: 150, desc: "后厨成品自动滑上传菜带直达餐厅，不用来回手动端" },
-    { id: "cat_cashier", name: "收银小猫 · 布丁", icon: "🐱", cost: 110, desc: "橘猫布丁坐镇餐厅，自动帮你收取客人留下的全部金币" },
+    { id: "auto_chopper", name: "自动切果机", icon: "⚙️", cost: 90, desc: "后厨木案板自动运转切果，每 4 秒产出切好的新鲜草莓" },
+    { id: "dual_oven", name: "快烤防糊升级", icon: "🔥", cost: 130, desc: "复古烤箱升级双槽快烤、速度翻倍，烤好自动保温永不烤糊" },
+    { id: "conveyor", name: "传菜传送带", icon: "🛎️", cost: 150, desc: "传菜窗安装自动履带，后厨成品直达餐厅吧台免来回端" },
+    { id: "cat_cashier", name: "收银小猫 · 布丁", icon: "🐱", cost: 110, desc: "橘猫布丁坐镇餐厅吧台，自动帮你收取客人留下的全部金币" },
     { id: "cat_prep", name: "烘焙小猫 · 年糕", icon: "🐾", cost: 180, desc: "三花猫年糕驻守后厨，空闲时自动往烤箱放面糊并装盘" },
-    { id: "cat_server", name: "传菜小猫 · 芝麻", icon: "🐈‍⬛", cost: 240, desc: "黑猫芝麻在餐厅巡逻，自动把传菜口成品送到对应动物桌" }
+    { id: "cat_server", name: "传菜小猫 · 芝麻", icon: "🐈‍⬛", cost: 240, desc: "黑猫芝麻在餐厅巡逻，自动把吧台成品端给对应客人" }
 ];
 
 function defaultProgress() {
@@ -50,7 +59,6 @@ export class CatBakeryGame {
         this.lastTs = 0;
         this.tick = 0;
 
-        // Live shift state
         this.phase = "ready"; // ready | playing | summary | shop
         this.scene = "dining"; // dining | kitchen
         this.timeLeft = DAY_DURATION;
@@ -58,35 +66,42 @@ export class CatBakeryGame {
         this.dayServed = 0;
         this.dayMissed = 0;
 
-        // Player hands (tray holds up to 2 finished dishes)
         this.tray = [];
-        // Serving counter / pass-through (shared between kitchen & dining, up to 3 dishes)
         this.passWindow = [];
-        // Dining tables (3 seats)
-        this.tables = [
-            { x: 185, y: 268, guest: null, coin: 0 },
-            { x: 360, y: 268, guest: null, coin: 0 },
-            { x: 535, y: 268, guest: null, coin: 0 }
-        ];
-        this.walkingGuests = []; // guests walking in or out
-        this.spawnTimer = 1.5;
 
-        // Kitchen stations
+        // 3 natural standing/dining spots on the wooden floor & rug in bg-cafe.jpg
+        this.tables = [
+            { x: 176, y: 318, guest: null, coin: 0 },
+            { x: 350, y: 334, guest: null, coin: 0 },
+            { x: 522, y: 320, guest: null, coin: 0 }
+        ];
+        this.walkingGuests = [];
+        this.spawnTimer = 1.2;
+
+        // Kitchen stations mapped to real painted furniture in bg-kitchen.jpg
         this.ovens = [
-            { state: "empty", progress: 0, burnTimer: 0 }, // empty | baking | ready | burnt
+            { state: "empty", progress: 0, burnTimer: 0 },
             { state: "empty", progress: 0, burnTimer: 0 }
         ];
         this.board = { hasBerry: false, chops: 0, readyBerries: 0 };
-        this.coffee = { state: "empty", progress: 0 }; // empty | brewing | ready
+        this.coffee = { state: "empty", progress: 0 };
         this.plate = { hasCake: false, hasBerry: false };
 
-        // Automation timers & visual FX
         this.autoTimers = { chopper: 0, prep: 0, cashier: 0, server: 0 };
-        this.effects = []; // floating text, particles, sparkles
+        this.effects = [];
+        this.particles = [];
         this.hoverZone = null;
 
         this.canvas = rootEl.querySelector("#kitchen-canvas");
         this.ctx = this.canvas ? this.canvas.getContext("2d") : null;
+
+        // Preload real illustrated backgrounds & transparent cat sprites
+        this.images = {};
+        for (const [key, url] of Object.entries(ASSETS)) {
+            const img = new Image();
+            img.src = url;
+            this.images[key] = img;
+        }
 
         this.bindEvents();
     }
@@ -140,9 +155,7 @@ export class CatBakeryGame {
 
     open() {
         this.active = true;
-        if (!this.loaded) {
-            this.loadFromCloud();
-        }
+        if (!this.loaded) this.loadFromCloud();
         this.showOverlay(this.phase === "playing" ? null : this.phase);
         this.updateHud();
         if (!this.rafId) {
@@ -177,6 +190,7 @@ export class CatBakeryGame {
         this.coffee = { state: "empty", progress: 0 };
         this.plate = { hasCake: false, hasBerry: false };
         this.effects = [];
+        this.particles = [];
 
         this.showOverlay(null);
         this.updateHud();
@@ -194,12 +208,9 @@ export class CatBakeryGame {
     }
 
     showOverlay(mode) {
-        const readyEl = this.rootEl.querySelector("#kitchen-overlay-ready");
-        const sumEl = this.rootEl.querySelector("#kitchen-overlay-summary");
-        const shopEl = this.rootEl.querySelector("#kitchen-overlay-shop");
-        readyEl?.classList.toggle("hidden", mode !== "ready");
-        sumEl?.classList.toggle("hidden", mode !== "summary");
-        shopEl?.classList.toggle("hidden", mode !== "shop");
+        this.rootEl.querySelector("#kitchen-overlay-ready")?.classList.toggle("hidden", mode !== "ready");
+        this.rootEl.querySelector("#kitchen-overlay-summary")?.classList.toggle("hidden", mode !== "summary");
+        this.rootEl.querySelector("#kitchen-overlay-shop")?.classList.toggle("hidden", mode !== "shop");
 
         if (mode === "ready") {
             const title = this.rootEl.querySelector("#kitchen-ready-title");
@@ -207,8 +218,8 @@ export class CatBakeryGame {
             if (title) title.textContent = `第 ${this.progress.day} 天营业准备`;
             if (desc) {
                 desc.textContent = this.progress.day === 1
-                    ? "今天提供：香草蛋糕（面糊→烤箱→装盘）与 草莓蛋糕（切草莓3下+烤蛋糕胚→装盘）。点击门即可在餐厅和后厨之间切换！"
-                    : "今天提供全菜单：香草蛋糕、草莓蛋糕、云朵拿铁！善用后厨自动化设备与猫咪帮手，冲刺更高营业额吧！";
+                    ? "点击餐厅右侧入口进入实景后厨：取面糊放进复古烤箱、取草莓在木案板连点 3 下切碎，组装后放到右侧传菜窗，回餐厅递给小动物顾客！"
+                    : "今天全菜单开放：香草蛋糕、草莓蛋糕、黄铜咖啡机现磨拿铁！买齐自动化设备与猫咪帮手，打造全自动甜品流水线！";
             }
         } else if (mode === "shop") {
             this.renderShopOverlay();
@@ -219,8 +230,8 @@ export class CatBakeryGame {
         const box = this.rootEl.querySelector("#kitchen-summary-body");
         if (!box) return;
         box.innerHTML = `
-            <div class="ks-stat-row"><span>今日服务动物</span><strong>${this.dayServed} 位</strong></div>
-            <div class="ks-stat-row"><span>今日营收金币</span><strong>+${this.dayCoins} 💰</strong></div>
+            <div class="ks-stat-row"><span>今日服务小动物</span><strong>${this.dayServed} 位</strong></div>
+            <div class="ks-stat-row"><span>今日营业收入</span><strong>+${this.dayCoins} 💰</strong></div>
             <div class="ks-stat-row"><span>超时离开客人</span><strong>${this.dayMissed} 位</strong></div>
             <div class="ks-stat-row total"><span>当前总金币</span><strong>${this.progress.coins} 💰</strong></div>
         `;
@@ -328,45 +339,42 @@ export class CatBakeryGame {
 
     switchScene(target) {
         this.scene = target;
+        this.hoverZone = null;
         this.updateHud();
     }
 
-    // --- Interactive Zones ---
+    // --- Real Illustrated Scene Hotspots (aligned to bg-cafe.jpg & bg-kitchen.jpg) ---
     getZones() {
         if (this.scene === "dining") {
             const zones = [
-                { id: "door_kitchen", label: "🚪 进入后厨", x: 616, y: 120, w: 88, h: 176 },
-                { id: "pass_window", label: "🛎️ 传菜口 (点取餐)", x: 452, y: 122, w: 146, h: 78 }
+                { id: "door_kitchen", label: "🚪 进入后厨", x: 612, y: 120, w: 96, h: 190 },
+                { id: "pass_window", label: "🛎️ 吧台传菜区 (点取餐)", x: 408, y: 204, w: 184, h: 92 }
             ];
             this.tables.forEach((t, idx) => {
                 zones.push({
                     id: `table_${idx}`,
                     tableIdx: idx,
-                    label: t.coin > 0 ? `💰 收取 ${t.coin} 金币` : (t.guest ? `🍽️ 给${t.guest.animal.name}上菜` : "空餐桌"),
-                    x: t.x - 62,
-                    y: t.y - 84,
-                    w: 124,
-                    h: 130
+                    label: t.coin > 0 ? `💰 收取 ${t.coin} 金币` : (t.guest ? `🍽️ 给${t.guest.animal.name}上菜` : "空位"),
+                    x: t.x - 56,
+                    y: t.y - 108,
+                    w: 112,
+                    h: 132
                 });
             });
             return zones;
         }
 
-        // Kitchen zones
-        const zones = [
-            { id: "door_dining", label: "🚪 回到餐厅", x: 618, y: 120, w: 86, h: 176 },
-            { id: "shelf_batter", label: "🥣 取面糊放烤箱", x: 24, y: 162, w: 94, h: 92 },
-            { id: "shelf_berry", label: "🍓 取新鲜草莓", x: 24, y: 266, w: 94, h: 92 },
-            { id: "board", label: "🔪 案板 (连点切草莓)", x: 140, y: 238, w: 126, h: 112 },
-            { id: "oven_0", label: "🔥 烤箱 1", x: 286, y: 162, w: 108, h: 92 },
-            { id: "coffee", label: "☕ 拿铁咖啡机", x: 416, y: 162, w: 96, h: 92 },
-            { id: "plate", label: "🍽️ 组装装盘区", x: 288, y: 274, w: 148, h: 86 },
-            { id: "kitchen_pass", label: "🛎️ 放上传菜口", x: 462, y: 274, w: 134, h: 86 }
+        // Kitchen real furniture zones (mapped directly onto bg-kitchen.jpg)
+        return [
+            { id: "door_dining", label: "🚪 推门回餐厅", x: 618, y: 34, w: 92, h: 356 },
+            { id: "shelf_batter", label: "🥣 面粉牛奶架 (取面糊进烤箱)", x: 20, y: 108, w: 108, h: 112 },
+            { id: "shelf_berry", label: "🍓 新鲜草莓篮 (放上案板)", x: 20, y: 224, w: 108, h: 132 },
+            { id: "board", label: "🔪 实木案板 (连点切草莓)", x: 148, y: 198, w: 106, h: 74 },
+            { id: "plate", label: "🍽️ 组装装盘台 (加草莓/出餐)", x: 256, y: 198, w: 98, h: 74 },
+            { id: "oven_0", label: this.hasUpgrade("dual_oven") ? "🔥 双槽快烤炉" : "🔥 复古大烤箱", x: 358, y: 196, w: 86, h: 110 },
+            { id: "coffee", label: "☕ 黄铜意式咖啡机", x: 444, y: 158, w: 82, h: 74 },
+            { id: "kitchen_pass", label: "🛎️ 传菜窗 (放到前台)", x: 530, y: 80, w: 82, h: 168 }
         ];
-        if (this.hasUpgrade("dual_oven")) {
-            zones.push({ id: "oven_1", label: "🔥 烤箱 2", x: 286, y: 66, w: 108, h: 86 });
-        }
-        return zones;
     }
 
     hitTest(x, y) {
@@ -384,20 +392,29 @@ export class CatBakeryGame {
         this.effects.push({ x, y, text, color, life: 1.0 });
     }
 
-    handleZoneClick(z, cx, cy) {
-        if (z.id === "door_kitchen") {
-            this.switchScene("kitchen");
-            return;
+    spawnParticles(x, y, color, count = 7) {
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const spd = 30 + Math.random() * 60;
+            this.particles.push({
+                x, y,
+                vx: Math.cos(angle) * spd,
+                vy: Math.sin(angle) * spd - 35,
+                r: 2.5 + Math.random() * 3,
+                color,
+                life: 0.7 + Math.random() * 0.3
+            });
         }
-        if (z.id === "door_dining") {
-            this.switchScene("dining");
-            return;
-        }
+    }
 
-        // --- DINING ACTIONS ---
+    handleZoneClick(z, cx, cy) {
+        if (z.id === "door_kitchen") { this.switchScene("kitchen"); return; }
+        if (z.id === "door_dining") { this.switchScene("dining"); return; }
+
+        // --- DINING ---
         if (z.id === "pass_window") {
-            if (this.passWindow.length === 0) {
-                this.addEffect(cx, cy, "传菜口是空的，去后厨做吧", "#64748b");
+            if (!this.passWindow.length) {
+                this.addEffect(cx, cy, "吧台还没有成品，去后厨做吧", "#7c5846");
                 return;
             }
             if (this.tray.length >= 2) {
@@ -406,7 +423,7 @@ export class CatBakeryGame {
             }
             const dish = this.passWindow.shift();
             this.tray.push(dish);
-            this.addEffect(cx, cy, `端起 ${DISHES[dish].icon}`, "#16a34a");
+            this.addEffect(cx, cy, `端起 ${DISHES[dish].icon}`, "#15803d");
             this.updateHud();
             return;
         }
@@ -415,7 +432,8 @@ export class CatBakeryGame {
             const t = this.tables[z.tableIdx];
             if (t.coin > 0) {
                 this.dayCoins += t.coin;
-                this.addEffect(t.x, t.y - 30, `+${t.coin} 💰`, "#d97706");
+                this.addEffect(t.x, t.y - 40, `+${t.coin} 💰`, "#d97706");
+                this.spawnParticles(t.x, t.y - 20, "#facc15", 10);
                 t.coin = 0;
                 this.updateHud();
                 return;
@@ -427,7 +445,6 @@ export class CatBakeryGame {
                     this.serveGuest(t, dish);
                     return;
                 }
-                // Also allow direct serving from passWindow if conveyor upgrade is owned!
                 if (this.hasUpgrade("conveyor")) {
                     const pwIdx = this.passWindow.findIndex(d => d === t.guest.order);
                     if (pwIdx >= 0) {
@@ -436,12 +453,12 @@ export class CatBakeryGame {
                         return;
                     }
                 }
-                this.addEffect(t.x, t.y - 40, `需要 ${DISHES[t.guest.order].icon}${DISHES[t.guest.order].name}`, "#e11d48");
+                this.addEffect(t.x, t.y - 60, `想要 ${DISHES[t.guest.order].icon}${DISHES[t.guest.order].name}`, "#e11d48");
             }
             return;
         }
 
-        // --- KITCHEN ACTIONS ---
+        // --- KITCHEN ---
         if (z.id === "shelf_batter") {
             const maxOvens = this.hasUpgrade("dual_oven") ? 2 : 1;
             const slot = this.ovens.slice(0, maxOvens).find(o => o.state === "empty");
@@ -452,65 +469,74 @@ export class CatBakeryGame {
             slot.state = "baking";
             slot.progress = 0;
             slot.burnTimer = 0;
-            this.addEffect(cx, cy, "倒入面糊，开始烘烤 🔥", "#ea580c");
+            this.addEffect(400, 215, "面糊入炉烘烤 🔥", "#ea580c");
+            this.spawnParticles(400, 240, "#fb923c", 6);
             return;
         }
 
         if (z.id === "shelf_berry") {
             if (this.board.hasBerry) {
-                this.addEffect(cx, cy, "案板上已有草莓，快点案板切！", "#e11d48");
+                this.addEffect(200, 210, "案板上已有草莓，连点案板切碎！", "#e11d48");
                 return;
             }
             this.board.hasBerry = true;
             this.board.chops = 0;
-            this.addEffect(cx, cy, "放上草莓！连点案板 3 下切碎", "#e11d48");
+            this.addEffect(200, 210, "放上草莓！连点案板 3 下", "#e11d48");
             return;
         }
 
         if (z.id === "board") {
             if (!this.board.hasBerry) {
                 if (this.board.readyBerries > 0) {
-                    this.addEffect(cx, cy, `已有 ${this.board.readyBerries} 份切好的草莓`, "#16a34a");
+                    this.addEffect(cx, cy, `已备好 ${this.board.readyBerries} 份草莓`, "#15803d");
                 } else {
-                    this.addEffect(cx, cy, "先点左边取草莓放上来", "#64748b");
+                    this.addEffect(cx, cy, "先点左边草莓篮拿草莓", "#7c5846");
                 }
                 return;
             }
             this.board.chops += 1;
+            this.spawnParticles(202, 232, "#f43f5e", 8);
             if (this.board.chops < 3) {
-                this.addEffect(cx, cy, `咔嚓! (${this.board.chops}/3)`, "#f43f5e");
+                this.addEffect(202, 206, `切! (${this.board.chops}/3)`, "#e11d48");
             } else {
                 this.board.hasBerry = false;
                 this.board.chops = 0;
                 this.board.readyBerries = Math.min(4, this.board.readyBerries + 1);
-                this.addEffect(cx, cy, "草莓切好啦 🍓✨", "#16a34a");
+                this.addEffect(202, 206, "草莓切好啦 🍓✨", "#15803d");
             }
             return;
         }
 
-        if (z.id === "oven_0" || z.id === "oven_1") {
-            const oven = this.ovens[z.id === "oven_0" ? 0 : 1];
-            if (oven.state === "empty") {
-                oven.state = "baking";
-                oven.progress = 0;
-                oven.burnTimer = 0;
-                this.addEffect(cx, cy, "放入面糊烤制中…", "#ea580c");
-            } else if (oven.state === "ready") {
+        if (z.id === "oven_0") {
+            const maxOvens = this.hasUpgrade("dual_oven") ? 2 : 1;
+            const readySlot = this.ovens.slice(0, maxOvens).find(o => o.state === "ready");
+            if (readySlot) {
                 if (this.plate.hasCake) {
-                    this.addEffect(cx, cy, "装盘区已有蛋糕胚，先出餐！", "#d97706");
+                    this.addEffect(cx, cy, "装盘台已有蛋糕胚，先出餐！", "#d97706");
                     return;
                 }
-                oven.state = "empty";
-                oven.progress = 0;
+                readySlot.state = "empty";
+                readySlot.progress = 0;
                 this.plate.hasCake = true;
-                this.addEffect(cx, cy, "出炉！放到装盘区 🍰", "#16a34a");
-            } else if (oven.state === "burnt") {
-                oven.state = "empty";
-                oven.progress = 0;
-                oven.burnTimer = 0;
-                this.addEffect(cx, cy, "扔掉烤糊的蛋糕 💨", "#64748b");
+                this.addEffect(304, 210, "出炉装盘 🍰", "#15803d");
+                this.spawnParticles(400, 230, "#fde047", 8);
+                return;
+            }
+            const burntSlot = this.ovens.slice(0, maxOvens).find(o => o.state === "burnt");
+            if (burntSlot) {
+                burntSlot.state = "empty";
+                burntSlot.progress = 0;
+                burntSlot.burnTimer = 0;
+                this.addEffect(cx, cy, "清理掉烤糊的蛋糕 💨", "#64748b");
+                return;
+            }
+            const emptySlot = this.ovens.slice(0, maxOvens).find(o => o.state === "empty");
+            if (emptySlot) {
+                emptySlot.state = "baking";
+                emptySlot.progress = 0;
+                this.addEffect(cx, cy, "放入面糊烘烤 🔥", "#ea580c");
             } else {
-                this.addEffect(cx, cy, "还在烘烤中…", "#ea580c");
+                this.addEffect(cx, cy, "正在烘烤中…", "#ea580c");
             }
             return;
         }
@@ -519,7 +545,7 @@ export class CatBakeryGame {
             if (this.coffee.state === "empty") {
                 this.coffee.state = "brewing";
                 this.coffee.progress = 0;
-                this.addEffect(cx, cy, "现磨萃咖啡中 ☕", "#78350f");
+                this.addEffect(cx, cy, "萃取云朵拿铁中 ☕", "#78350f");
             } else if (this.coffee.state === "ready") {
                 if (this.pushFinishedDish("latte", cx, cy)) {
                     this.coffee.state = "empty";
@@ -533,17 +559,16 @@ export class CatBakeryGame {
 
         if (z.id === "plate") {
             if (!this.plate.hasCake) {
-                this.addEffect(cx, cy, "先烤好蛋糕胚放过来", "#64748b");
+                this.addEffect(cx, cy, "等待烤箱烤出蛋糕胚", "#7c5846");
                 return;
             }
-            // If chopped berries exist and plate doesn't have berry yet, add berry!
             if (!this.plate.hasBerry && this.board.readyBerries > 0) {
                 this.board.readyBerries -= 1;
                 this.plate.hasBerry = true;
-                this.addEffect(cx, cy, "铺上草莓！变成草莓蛋糕 🍓🍰", "#e11d48");
+                this.spawnParticles(304, 230, "#fb7185", 8);
+                this.addEffect(304, 206, "铺上草莓！🍓🍰", "#e11d48");
                 return;
             }
-            // Otherwise pack the dish to tray / conveyor
             const dishId = this.plate.hasBerry ? "berry_cake" : "cake";
             if (this.pushFinishedDish(dishId, cx, cy)) {
                 this.plate.hasCake = false;
@@ -556,21 +581,21 @@ export class CatBakeryGame {
             if (this.plate.hasCake) {
                 const dishId = this.plate.hasBerry ? "berry_cake" : "cake";
                 if (this.passWindow.length >= 3) {
-                    this.addEffect(cx, cy, "传菜口已满！", "#d97706");
+                    this.addEffect(cx, cy, "传菜窗放满啦！", "#d97706");
                     return;
                 }
                 this.passWindow.push(dishId);
                 this.plate.hasCake = false;
                 this.plate.hasBerry = false;
-                this.addEffect(cx, cy, `放上传菜口 ${DISHES[dishId].icon}`, "#16a34a");
+                this.addEffect(566, 172, `放上传菜窗 ${DISHES[dishId].icon}`, "#15803d");
                 this.updateHud();
             } else if (this.tray.length > 0 && this.passWindow.length < 3) {
                 const d = this.tray.pop();
                 this.passWindow.push(d);
-                this.addEffect(cx, cy, `放到传菜口 ${DISHES[d].icon}`, "#16a34a");
+                this.addEffect(566, 172, `放上传菜窗 ${DISHES[d].icon}`, "#15803d");
                 this.updateHud();
             } else {
-                this.addEffect(cx, cy, "做好餐品后点这里放到传菜口", "#64748b");
+                this.addEffect(cx, cy, "做好餐品后放这里传到餐厅", "#7c5846");
             }
         }
     }
@@ -578,23 +603,23 @@ export class CatBakeryGame {
     pushFinishedDish(dishId, cx, cy) {
         if (this.hasUpgrade("conveyor") && this.passWindow.length < 3) {
             this.passWindow.push(dishId);
-            this.addEffect(cx, cy, `${DISHES[dishId].icon} 经传送带送往前台！`, "#0284c7");
+            this.addEffect(566, 172, `${DISHES[dishId].icon} 传送带直达前台！`, "#0284c7");
             this.updateHud();
             return true;
         }
         if (this.tray.length < 2) {
             this.tray.push(dishId);
-            this.addEffect(cx, cy, `端上托盘 ${DISHES[dishId].icon}`, "#16a34a");
+            this.addEffect(cx, cy, `端上托盘 ${DISHES[dishId].icon}`, "#15803d");
             this.updateHud();
             return true;
         }
         if (this.passWindow.length < 3) {
             this.passWindow.push(dishId);
-            this.addEffect(cx, cy, `放到传菜口 ${DISHES[dishId].icon}`, "#16a34a");
+            this.addEffect(566, 172, `放到传菜窗 ${DISHES[dishId].icon}`, "#15803d");
             this.updateHud();
             return true;
         }
-        this.addEffect(cx, cy, "托盘和传菜口都满啦！", "#d97706");
+        this.addEffect(cx, cy, "托盘和传菜窗都满啦！", "#d97706");
         return false;
     }
 
@@ -605,7 +630,8 @@ export class CatBakeryGame {
         g.eatTimer = 2.4;
         g.servedDish = dishId;
         this.dayServed += 1;
-        this.addEffect(table.x, table.y - 50, "好香呀！💗", "#e11d48");
+        this.addEffect(table.x, table.y - 70, "好幸福呀！💗", "#e11d48");
+        this.spawnParticles(table.x, table.y - 45, "#f472b6", 10);
         this.updateHud();
     }
 
@@ -616,7 +642,7 @@ export class CatBakeryGame {
         if (!freeIndices.length) return;
 
         const seatIdx = freeIndices[Math.floor(Math.random() * freeIndices.length)];
-        const animal = ANIMAL_TYPES[Math.floor(Math.random() * ANIMAL_TYPES.length)];
+        const animal = GUEST_PROFILES[Math.floor(Math.random() * GUEST_PROFILES.length)];
         const menu = this.progress.day === 1 ? ["cake", "berry_cake"] : ["cake", "berry_cake", "latte"];
         const order = menu[Math.floor(Math.random() * menu.length)];
         const maxPatience = Math.max(26, 40 - this.progress.day * 1.5);
@@ -625,17 +651,16 @@ export class CatBakeryGame {
             mode: "in",
             animal,
             order,
-            x: 78,
-            y: 196,
+            x: -24,
+            y: 334,
             targetTable: seatIdx,
             tx: this.tables[seatIdx].x,
-            ty: this.tables[seatIdx].y - 34,
+            ty: this.tables[seatIdx].y,
             patience: maxPatience,
             maxPatience
         });
     }
 
-    // --- Simulation Loop ---
     loop(now) {
         if (!this.active) return;
         const dt = Math.min(0.1, (now - this.lastTs) / 1000);
@@ -656,20 +681,19 @@ export class CatBakeryGame {
             return;
         }
 
-        // Spawn customers periodically
         this.spawnTimer -= dt;
         if (this.spawnTimer <= 0) {
             this.spawnCustomer();
-            this.spawnTimer = Math.max(4.5, 8.2 - this.progress.day * 0.5);
+            this.spawnTimer = Math.max(4.5, 8.0 - this.progress.day * 0.5);
         }
 
-        // Update walking guests (entering / leaving)
+        // Walking guests
         for (let i = this.walkingGuests.length - 1; i >= 0; i--) {
             const w = this.walkingGuests[i];
             const dx = w.tx - w.x;
             const dy = w.ty - w.y;
             const dist = Math.hypot(dx, dy);
-            const speed = 135 * dt;
+            const speed = 155 * dt;
             if (dist <= speed) {
                 if (w.mode === "in") {
                     this.tables[w.targetTable].guest = {
@@ -689,7 +713,7 @@ export class CatBakeryGame {
             }
         }
 
-        // Update seated guests
+        // Seated guests
         for (const t of this.tables) {
             const g = t.guest;
             if (!g) continue;
@@ -702,9 +726,9 @@ export class CatBakeryGame {
                         angry: true,
                         animal: g.animal,
                         x: t.x,
-                        y: t.y - 34,
-                        tx: 74,
-                        ty: 196
+                        y: t.y,
+                        tx: -32,
+                        ty: 334
                     });
                     t.guest = null;
                 }
@@ -719,16 +743,16 @@ export class CatBakeryGame {
                         angry: false,
                         animal: g.animal,
                         x: t.x,
-                        y: t.y - 34,
-                        tx: 74,
-                        ty: 196
+                        y: t.y,
+                        tx: -32,
+                        ty: 334
                     });
                     t.guest = null;
                 }
             }
         }
 
-        // Update ovens
+        // Ovens
         const bakeSpeed = this.hasUpgrade("dual_oven") ? 0.38 : 0.22;
         const noBurn = this.hasUpgrade("dual_oven");
         for (const o of this.ovens) {
@@ -741,13 +765,11 @@ export class CatBakeryGame {
                 }
             } else if (o.state === "ready" && !noBurn) {
                 o.burnTimer += dt;
-                if (o.burnTimer >= 9.5) {
-                    o.state = "burnt";
-                }
+                if (o.burnTimer >= 9.5) o.state = "burnt";
             }
         }
 
-        // Update coffee machine
+        // Coffee
         if (this.coffee.state === "brewing") {
             this.coffee.progress += dt * 0.34;
             if (this.coffee.progress >= 1) {
@@ -756,13 +778,13 @@ export class CatBakeryGame {
             }
         }
 
-        // --- AUTOMATION UPGRADES (Real visible Shawarma-style automation!) ---
+        // Automation upgrades
         if (this.hasUpgrade("auto_chopper") && this.board.readyBerries < 4) {
             this.autoTimers.chopper += dt;
             if (this.autoTimers.chopper >= 4.0) {
                 this.autoTimers.chopper = 0;
                 this.board.readyBerries += 1;
-                if (this.scene === "kitchen") this.addEffect(204, 244, "自动切好 🍓", "#16a34a");
+                if (this.scene === "kitchen") this.addEffect(202, 206, "自动切好 🍓", "#15803d");
             }
         }
 
@@ -773,7 +795,7 @@ export class CatBakeryGame {
                 for (const t of this.tables) {
                     if (t.coin > 0) {
                         this.dayCoins += t.coin;
-                        if (this.scene === "dining") this.addEffect(t.x, t.y - 26, `布丁收银 +${t.coin}💰`, "#d97706");
+                        if (this.scene === "dining") this.addEffect(t.x, t.y - 36, `布丁收银 +${t.coin}💰`, "#d97706");
                         t.coin = 0;
                     }
                 }
@@ -795,7 +817,6 @@ export class CatBakeryGame {
                         readyOven.state = "empty";
                         this.plate.hasCake = true;
                     } else if (this.plate.hasCake && this.passWindow.length < 3) {
-                        // Match any waiting guest's cake order
                         const wantsBerry = this.tables.some(t => t.guest?.state === "waiting" && t.guest.order === "berry_cake");
                         if (wantsBerry && !this.plate.hasBerry && this.board.readyBerries > 0) {
                             this.board.readyBerries -= 1;
@@ -827,16 +848,22 @@ export class CatBakeryGame {
             }
         }
 
-        // Update floating effects
         for (let i = this.effects.length - 1; i >= 0; i--) {
             this.effects[i].y -= 28 * dt;
             this.effects[i].life -= dt * 1.1;
             if (this.effects[i].life <= 0) this.effects.splice(i, 1);
         }
 
-        if (this.tick % 12 === 0) {
-            this.updateHud();
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            const p = this.particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 120 * dt;
+            p.life -= dt * 1.5;
+            if (p.life <= 0) this.particles.splice(i, 1);
         }
+
+        if (this.tick % 12 === 0) this.updateHud();
     }
 
     updateHud() {
@@ -850,9 +877,7 @@ export class CatBakeryGame {
         if (dayEl) dayEl.textContent = `第 ${this.progress.day} 天`;
         if (timeEl) timeEl.textContent = `${Math.ceil(this.timeLeft)}s`;
         if (coinEl) coinEl.textContent = this.progress.coins + (this.phase === "playing" ? this.dayCoins : 0);
-        if (sceneBtn) {
-            sceneBtn.textContent = this.scene === "dining" ? "🚪 切换至后厨" : "🚪 切换回餐厅";
-        }
+        if (sceneBtn) sceneBtn.textContent = this.scene === "dining" ? "🚪 进入后厨" : "🚪 回到餐厅";
         if (trayEl) {
             trayEl.textContent = this.tray.length
                 ? this.tray.map(d => `${DISHES[d].icon}${DISHES[d].name}`).join(" + ")
@@ -865,115 +890,72 @@ export class CatBakeryGame {
                     ? `餐厅等待中：${waiting.map(t => `${t.guest.animal.name}要${DISHES[t.guest.order].icon}`).join(" · ")}`
                     : "餐厅暂无等待客人";
             } else {
-                const readyOven = this.ovens.some(o => o.state === "ready");
                 const burntRisk = this.ovens.some(o => o.state === "ready" && o.burnTimer > 5 && !this.hasUpgrade("dual_oven"));
-                if (burntRisk) {
-                    radarEl.textContent = "⚠️ 后厨烤箱快烤糊啦！快去取！";
-                } else if (readyOven) {
-                    radarEl.textContent = "🔔 后厨烤箱已烤好！";
-                } else if (this.passWindow.length) {
-                    radarEl.textContent = `传菜口待取：${this.passWindow.map(d => DISHES[d].icon).join(" ")}`;
-                } else {
-                    radarEl.textContent = "点击右侧木门可随时进后厨制作";
-                }
+                const readyOven = this.ovens.some(o => o.state === "ready");
+                if (burntRisk) radarEl.textContent = "⚠️ 后厨烤箱快烤糊啦！快去取出！";
+                else if (readyOven) radarEl.textContent = "🔔 后厨烤箱已烤好！";
+                else if (this.passWindow.length) radarEl.textContent = `吧台待取：${this.passWindow.map(d => DISHES[d].icon).join(" ")}`;
+                else radarEl.textContent = "点击右侧木门或顶部按钮进后厨制作";
             }
         }
     }
 
-    // --- Q-Version Flat Cartoon Canvas Rendering ---
-    roundRect(ctx, x, y, w, h, r, fill, stroke = "#4a3326", lw = 3) {
+    // --- Real Illustrated Scene Rendering (Zero ugly boxes!) ---
+    drawPill(ctx, x, y, w, h, bg, border = "rgba(92,61,46,0.35)") {
         ctx.beginPath();
-        ctx.roundRect(x, y, w, h, r);
-        if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+        ctx.roundRect(x, y, w, h, h / 2);
+        ctx.fillStyle = bg;
+        ctx.fill();
+        if (border) {
+            ctx.strokeStyle = border;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+        }
     }
 
-    drawAnimal(ctx, animal, x, y, scale = 1, bounce = 0, mood = "normal") {
+    drawCatSprite(ctx, spriteKey, x, y, height = 96, hop = 0, tilt = 0) {
+        const img = this.images[spriteKey];
+        // Soft ground shadow
+        ctx.fillStyle = "rgba(62, 38, 22, 0.22)";
+        ctx.beginPath();
+        ctx.ellipse(x, y + 4, height * 0.34, height * 0.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (!img || !img.complete || !img.naturalWidth) return;
+        const w = (img.naturalWidth / img.naturalHeight) * height;
         ctx.save();
-        ctx.translate(x, y + bounce);
-        ctx.scale(scale, scale);
-
-        // Shadow
-        ctx.fillStyle = "rgba(74, 51, 38, 0.18)";
-        ctx.beginPath();
-        ctx.ellipse(0, 32, 24, 7, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Body
-        this.roundRect(ctx, -20, 4, 40, 28, 14, animal.body);
-        ctx.fillStyle = animal.belly;
-        ctx.beginPath();
-        ctx.ellipse(0, 20, 12, 10, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Ears
-        if (animal.id === "bunny") {
-            this.roundRect(ctx, -22, -32, 12, 26, 6, animal.body);
-            this.roundRect(ctx, 10, -32, 12, 26, 6, animal.body);
-            ctx.fillStyle = animal.ear;
-            ctx.fillRect(-18, -26, 4, 16);
-            ctx.fillRect(14, -26, 4, 16);
-        } else {
-            ctx.fillStyle = animal.ear;
-            ctx.strokeStyle = "#4a3326";
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(-16, -24, 9, 0, Math.PI * 2);
-            ctx.arc(16, -24, 9, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-        }
-
-        // Head
-        this.roundRect(ctx, -24, -26, 48, 38, 18, animal.body);
-        // Cute cheeks
-        ctx.fillStyle = "#fda4af";
-        ctx.beginPath();
-        ctx.ellipse(-14, -4, 5, 3, 0, 0, Math.PI * 2);
-        ctx.ellipse(14, -4, 5, 3, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Eyes
-        ctx.fillStyle = "#2b1d16";
-        if (mood === "happy") {
-            ctx.lineWidth = 2.5;
-            ctx.strokeStyle = "#2b1d16";
-            ctx.beginPath();
-            ctx.arc(-9, -10, 4, Math.PI, 0);
-            ctx.arc(9, -10, 4, Math.PI, 0);
-            ctx.stroke();
-        } else {
-            ctx.beginPath();
-            ctx.arc(-9, -10, 3.5, 0, Math.PI * 2);
-            ctx.arc(9, -10, 3.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = "#fff";
-            ctx.beginPath();
-            ctx.arc(-10, -11, 1.3, 0, Math.PI * 2);
-            ctx.arc(8, -11, 1.3, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        // Mouth / snout
-        ctx.fillStyle = "#4a3326";
-        ctx.beginPath();
-        ctx.arc(0, -5, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Little cute hat
-        this.roundRect(ctx, -12, -34, 24, 10, 5, animal.hat);
-
+        ctx.translate(x, y + hop);
+        if (tilt) ctx.rotate(tilt);
+        ctx.drawImage(img, -w / 2, -height, w, height);
         ctx.restore();
     }
 
-    drawCatHelper(ctx, x, y, color, name) {
-        const bob = Math.sin(this.tick * 0.12) * 2.5;
-        this.drawAnimal(ctx, { id: "cat", body: color, ear: color, belly: "#fff7ed", hat: "#fbbf24" }, x, y, 0.72, bob, "happy");
-        ctx.font = "bold 11px -apple-system, sans-serif";
-        ctx.fillStyle = "#5c3d2e";
-        ctx.textAlign = "center";
-        ctx.fillText(name, x, y + 32);
-        ctx.textAlign = "left";
+    drawRingProgress(ctx, cx, cy, r, pct, color = "#22c55e") {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 250, 244, 0.88)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(92, 61, 46, 0.2)";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, pct));
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+    }
+
+    drawSteam(ctx, cx, cy, dark = false) {
+        ctx.fillStyle = dark ? "rgba(51, 65, 85, 0.45)" : "rgba(255, 255, 255, 0.65)";
+        for (let i = 0; i < 3; i++) {
+            const offset = (this.tick * 0.8 + i * 16) % 36;
+            const sx = cx + Math.sin(this.tick * 0.08 + i * 2) * 8 + (i - 1) * 7;
+            const sy = cy - offset;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 4 + offset * 0.12, 0, Math.PI * 2);
+            ctx.fill();
+        }
     }
 
     renderCanvas() {
@@ -982,30 +964,48 @@ export class CatBakeryGame {
         ctx.clearRect(0, 0, W, H);
 
         if (this.scene === "dining") {
-            this.renderDiningScene(ctx);
+            this.renderDining(ctx);
         } else {
-            this.renderKitchenScene(ctx);
+            this.renderKitchen(ctx);
         }
 
-        // Hover highlight & label
+        // Subtle warm glow + neat floating tag ONLY on hover (no ugly boxes!)
         if (this.hoverZone && this.phase === "playing") {
             const z = this.hoverZone;
-            this.roundRect(ctx, z.x, z.y, z.w, z.h, 12, "rgba(255, 245, 196, 0.22)", "#f59e0b", 3);
-            ctx.font = "bold 13px -apple-system, sans-serif";
-            const tw = ctx.measureText(z.label).width + 18;
-            const bx = Math.max(8, Math.min(W - tw - 8, z.x + z.w / 2 - tw / 2));
-            const by = Math.max(8, z.y - 28);
-            this.roundRect(ctx, bx, by, tw, 24, 8, "#4a3326", "#fff7ed", 2);
-            ctx.fillStyle = "#fff7ed";
-            ctx.fillText(z.label, bx + 9, by + 16);
+            const cx = z.x + z.w / 2;
+            const cy = z.y + z.h / 2;
+            const g = ctx.createRadialGradient(cx, cy, 6, cx, cy, Math.max(z.w, z.h) * 0.65);
+            g.addColorStop(0, "rgba(255, 244, 196, 0.32)");
+            g.addColorStop(1, "rgba(255, 244, 196, 0)");
+            ctx.fillStyle = g;
+            ctx.fillRect(z.x - 16, z.y - 16, z.w + 32, z.h + 32);
+
+            ctx.font = "bold 12px -apple-system, sans-serif";
+            const tw = ctx.measureText(z.label).width + 20;
+            const bx = Math.max(10, Math.min(W - tw - 10, cx - tw / 2));
+            const by = Math.max(10, z.y - 26);
+            this.drawPill(ctx, bx, by, tw, 24, "rgba(74, 48, 34, 0.9)", "#fde68a");
+            ctx.fillStyle = "#fffaf2";
+            ctx.fillText(z.label, bx + 10, by + 16);
+        }
+
+        // Particles
+        for (const p of this.particles) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
         }
 
         // Floating effects
-        ctx.font = "bold 15px -apple-system, sans-serif";
+        ctx.font = "bold 14px -apple-system, sans-serif";
         for (const ef of this.effects) {
             ctx.save();
             ctx.globalAlpha = Math.max(0, ef.life);
-            ctx.fillStyle = "#fff";
+            ctx.fillStyle = "rgba(255,255,255,0.9)";
             ctx.fillText(ef.text, ef.x - 28 + 1, ef.y + 1);
             ctx.fillStyle = ef.color;
             ctx.fillText(ef.text, ef.x - 28, ef.y);
@@ -1013,258 +1013,200 @@ export class CatBakeryGame {
         }
     }
 
-    renderDiningScene(ctx) {
-        // Cream striped cafe wall
-        ctx.fillStyle = "#fff5e6";
-        ctx.fillRect(0, 0, W, 200);
-        ctx.fillStyle = "#ffecd1";
-        for (let x = 0; x < W; x += 40) ctx.fillRect(x, 0, 20, 200);
-        // Wainscoting
-        ctx.fillStyle = "#f2c6a0";
-        ctx.fillRect(0, 178, W, 26);
-        // Warm wooden floor
-        ctx.fillStyle = "#e6b88a";
-        ctx.fillRect(0, 204, W, H - 204);
-        ctx.strokeStyle = "#d4a070";
-        ctx.lineWidth = 2;
-        for (let y = 240; y < H; y += 36) {
-            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    renderDining(ctx) {
+        const bg = this.images.bgDining;
+        if (bg && bg.complete && bg.naturalWidth) {
+            ctx.drawImage(bg, 0, 0, W, H);
+        } else {
+            ctx.fillStyle = "#f9ecdc";
+            ctx.fillRect(0, 0, W, H);
         }
 
-        // Cute entrance door (left)
-        this.roundRect(ctx, 26, 86, 84, 124, 14, "#8fd3fe");
-        this.roundRect(ctx, 34, 96, 68, 56, 8, "#dcf4ff", "#4a3326", 2);
-        ctx.fillStyle = "#4a3326";
+        // Subtle wooden signpost pointing to Kitchen on far right
+        this.drawPill(ctx, 618, 128, 86, 28, "rgba(255, 248, 238, 0.92)", "#c08457");
+        ctx.fillStyle = "#6b442a";
         ctx.font = "bold 12px -apple-system, sans-serif";
-        ctx.fillText("欢迎光临", 44, 78);
+        ctx.fillText("🚪 去后厨 →", 627, 146);
 
-        // Sunny window (center-left)
-        this.roundRect(ctx, 150, 44, 160, 96, 14, "#bae6fd");
-        ctx.fillStyle = "#fff";
-        ctx.beginPath();
-        ctx.arc(195, 86, 16, 0, Math.PI * 2);
-        ctx.arc(215, 82, 20, 0, Math.PI * 2);
-        ctx.arc(238, 88, 14, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Pass-through serving window (or conveyor!)
-        this.roundRect(ctx, 452, 122, 146, 78, 10, "#fde8cd");
-        ctx.fillStyle = "#5c3d2e";
-        ctx.font = "bold 12px -apple-system, sans-serif";
-        ctx.fillText(this.hasUpgrade("conveyor") ? "传菜传送带 ⚡" : "后厨传菜口", 482, 114);
+        // Conveyor strip on the real wooden counter if upgraded
         if (this.hasUpgrade("conveyor")) {
-            ctx.fillStyle = "#64748b";
-            ctx.fillRect(460, 178, 130, 14);
-            ctx.fillStyle = "#cbd5e1";
-            const shift = (this.tick * 2) % 20;
-            for (let cx = 464 + shift; cx < 584; cx += 20) ctx.fillRect(cx, 181, 8, 8);
+            ctx.fillStyle = "rgba(71, 85, 105, 0.78)";
+            ctx.beginPath();
+            ctx.roundRect(422, 230, 152, 12, 6);
+            ctx.fill();
+            ctx.fillStyle = "#e2e8f0";
+            const shift = (this.tick * 1.8) % 18;
+            for (let cx = 428 + shift; cx < 566; cx += 18) {
+                ctx.fillRect(cx, 233, 6, 6);
+            }
         }
+
+        // Dishes resting on the real wooden pastry counter
         this.passWindow.forEach((dish, i) => {
-            ctx.font = "28px sans-serif";
-            ctx.fillText(DISHES[dish].icon, 470 + i * 40, 168);
+            const dx = 448 + i * 44;
+            const dy = 228;
+            ctx.fillStyle = "rgba(255,255,255,0.92)";
+            ctx.beginPath();
+            ctx.ellipse(dx + 12, dy + 4, 18, 7, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = "26px sans-serif";
+            ctx.fillText(DISHES[dish].icon, dx - 2, dy + 4);
         });
 
-        // Door to kitchen (far right)
-        this.roundRect(ctx, 616, 120, 88, 176, 12, "#c98a5b");
-        this.roundRect(ctx, 632, 140, 56, 44, 8, "#fef3c7");
-        ctx.fillStyle = "#fff";
-        ctx.font = "bold 13px -apple-system, sans-serif";
-        ctx.fillText("去后厨 →", 630, 224);
-
-        // Cat helpers in dining room
+        // Hired cat employees physically working inside the real cafe!
         if (this.hasUpgrade("cat_cashier")) {
-            this.drawCatHelper(ctx, 376, 148, "#f59e0b", "收银·布丁");
+            this.drawCatSprite(ctx, "pudding", 456, 224, 58, Math.sin(this.tick * 0.1) * 1.5);
         }
         if (this.hasUpgrade("cat_server")) {
-            const sx = 240 + Math.sin(this.tick * 0.03) * 140;
-            this.drawCatHelper(ctx, sx, 360, "#334155", "传菜·芝麻");
+            const sx = 280 + Math.sin(this.tick * 0.03) * 150;
+            this.drawCatSprite(ctx, "sesame", sx, 386, 66, Math.abs(Math.sin(this.tick * 0.2)) * -5);
         }
 
-        // Tables & seated guests
+        // Seated guests on the real sunlit floorboards & rug
         for (const t of this.tables) {
             if (t.guest) {
                 const g = t.guest;
-                const bounce = g.state === "eating" ? Math.abs(Math.sin(this.tick * 0.2)) * -8 : Math.sin(this.tick * 0.08) * 2;
-                this.drawAnimal(ctx, g.animal, t.x, t.y - 36, 1, bounce, g.state === "eating" ? "happy" : "normal");
+                const hop = g.state === "eating" ? Math.abs(Math.sin(this.tick * 0.22)) * -7 : Math.sin(this.tick * 0.07) * 1.5;
+                this.drawCatSprite(ctx, g.animal.sprite, t.x, t.y, 92, hop);
 
                 if (g.state === "waiting") {
-                    // Order bubble + patience bar
-                    this.roundRect(ctx, t.x - 42, t.y - 112, 84, 42, 12, "#ffffff");
-                    ctx.font = "22px sans-serif";
-                    ctx.fillText(DISHES[g.order].icon, t.x - 14, t.y - 84);
+                    // Clean storybook speech bubble above animal's head
+                    this.drawPill(ctx, t.x - 36, t.y - 134, 72, 34, "rgba(255, 252, 248, 0.96)", "#e8b490");
+                    ctx.font = "20px sans-serif";
+                    ctx.fillText(DISHES[g.order].icon, t.x - 11, t.y - 112);
+
                     const pct = Math.max(0, g.patience / g.maxPatience);
                     ctx.fillStyle = "#e2e8f0";
-                    ctx.fillRect(t.x - 32, t.y - 76, 64, 5);
+                    ctx.fillRect(t.x - 26, t.y - 103, 52, 4);
                     ctx.fillStyle = pct > 0.45 ? "#22c55e" : (pct > 0.2 ? "#f59e0b" : "#ef4444");
-                    ctx.fillRect(t.x - 32, t.y - 76, 64 * pct, 5);
+                    ctx.fillRect(t.x - 26, t.y - 103, 52 * pct, 4);
+                } else if (g.state === "eating") {
+                    this.drawPill(ctx, t.x - 28, t.y - 126, 56, 28, "rgba(255, 241, 242, 0.95)", "#fda4af");
+                    ctx.font = "18px sans-serif";
+                    ctx.fillText(`${DISHES[g.servedDish].icon}💗`, t.x - 20, t.y - 106);
                 }
             }
 
-            // Wooden round table
-            this.roundRect(ctx, t.x - 52, t.y - 4, 104, 44, 14, "#d99b66");
-            this.roundRect(ctx, t.x - 46, t.y + 2, 92, 28, 10, "#fff7ed", "#d99b66", 2);
-
-            if (t.guest && t.guest.state === "eating") {
-                ctx.font = "26px sans-serif";
-                ctx.fillText(DISHES[t.guest.servedDish].icon, t.x - 14, t.y + 24);
-            }
             if (t.coin > 0) {
-                const bob = Math.sin(this.tick * 0.15) * 3;
-                this.roundRect(ctx, t.x - 28, t.y + 2 + bob, 56, 26, 12, "#fef08a", "#d97706", 2);
+                const bob = Math.sin(this.tick * 0.14) * 3;
+                this.drawPill(ctx, t.x - 30, t.y - 26 + bob, 60, 26, "rgba(254, 240, 138, 0.96)", "#d97706");
                 ctx.fillStyle = "#92400e";
                 ctx.font = "bold 13px -apple-system, sans-serif";
-                ctx.fillText(`💰${t.coin}`, t.x - 20, t.y + 20 + bob);
+                ctx.fillText(`💰${t.coin}`, t.x - 20, t.y - 9 + bob);
             }
         }
 
-        // Walking guests entering/leaving
+        // Walking guests entering/leaving with bouncy step animation
         for (const w of this.walkingGuests) {
-            const hop = Math.abs(Math.sin(this.tick * 0.25)) * -8;
-            this.drawAnimal(ctx, w.animal, w.x, w.y, 0.9, hop, w.angry ? "normal" : "happy");
+            const hop = Math.abs(Math.sin(this.tick * 0.26)) * -9;
+            const tilt = Math.sin(this.tick * 0.26) * 0.08;
+            this.drawCatSprite(ctx, w.animal.sprite, w.x, w.y, 88, hop, tilt);
             if (w.angry) {
-                ctx.font = "18px sans-serif";
-                ctx.fillText("💢", w.x + 14, w.y - 26);
+                ctx.font = "20px sans-serif";
+                ctx.fillText("💢", w.x + 18, w.y - 78);
             }
         }
     }
 
-    renderKitchenScene(ctx) {
-        // Pastel kitchen tile wall
-        ctx.fillStyle = "#fef6ec";
-        ctx.fillRect(0, 0, W, 210);
-        ctx.strokeStyle = "#f5e1cc";
-        ctx.lineWidth = 1.5;
-        for (let x = 0; x < W; x += 32) {
-            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 210); ctx.stroke();
+    renderKitchen(ctx) {
+        const bg = this.images.bgKitchen;
+        if (bg && bg.complete && bg.naturalWidth) {
+            ctx.drawImage(bg, 0, 0, W, H);
+        } else {
+            ctx.fillStyle = "#f9ecdc";
+            ctx.fillRect(0, 0, W, H);
         }
-        for (let y = 0; y < 210; y += 32) {
-            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+
+        // Subtle wooden tag on the real glass kitchen door
+        this.drawPill(ctx, 622, 54, 84, 28, "rgba(255, 248, 238, 0.92)", "#c08457");
+        ctx.fillStyle = "#6b442a";
+        ctx.font = "bold 12px -apple-system, sans-serif";
+        ctx.fillText("← 回餐厅", 636, 72);
+
+        // Prep cat helper standing behind the real prep table
+        if (this.hasUpgrade("cat_prep")) {
+            this.drawCatSprite(ctx, "mochi", 268, 214, 62, Math.sin(this.tick * 0.1) * 2);
         }
-        // Kitchen floor
-        ctx.fillStyle = "#e8d5c4";
-        ctx.fillRect(0, 210, W, H - 210);
 
-        // Countertop base
-        this.roundRect(ctx, 16, 232, 588, 146, 16, "#d9a06c");
-
-        // Ingredient shelves (left)
-        this.roundRect(ctx, 24, 162, 94, 92, 12, "#fff7ed");
-        ctx.font = "34px sans-serif";
-        ctx.fillText("🥣", 52, 214);
-        ctx.font = "bold 12px -apple-system, sans-serif";
-        ctx.fillStyle = "#5c3d2e";
-        ctx.fillText("蛋糕面糊", 44, 242);
-
-        this.roundRect(ctx, 24, 266, 94, 92, 12, "#fff1f2");
-        ctx.font = "34px sans-serif";
-        ctx.fillText("🍓", 52, 318);
-        ctx.fillStyle = "#b83b5e";
-        ctx.fillText("新鲜草莓", 44, 346);
-
-        // Chopping board
-        this.roundRect(ctx, 140, 244, 126, 102, 12, "#f3cfa4");
-        ctx.fillStyle = "#5c3d2e";
-        ctx.font = "bold 12px -apple-system, sans-serif";
-        ctx.fillText(`切配案板 (成品:${this.board.readyBerries})`, 148, 264);
+        // Chopping board live state on the real wooden chopping board
         if (this.board.hasBerry) {
-            ctx.font = "30px sans-serif";
-            ctx.fillText("🍓", 184, 312);
-            ctx.fillStyle = "#e11d48";
-            ctx.font = "bold 12px -apple-system, sans-serif";
-            ctx.fillText(`连点切碎 ${this.board.chops}/3`, 164, 336);
-        } else if (this.hasUpgrade("auto_chopper")) {
-            ctx.fillStyle = "#16a34a";
-            ctx.font = "bold 12px -apple-system, sans-serif";
-            ctx.fillText("⚙️ 自动切果机运行中", 148, 306);
+            ctx.font = "28px sans-serif";
+            ctx.fillText("🍓", 188, 244);
+            this.drawPill(ctx, 162, 248, 78, 22, "rgba(255, 241, 242, 0.94)", "#f43f5e");
+            ctx.fillStyle = "#be123c";
+            ctx.font = "bold 11px -apple-system, sans-serif";
+            ctx.fillText(`连点切 ${this.board.chops}/3`, 174, 263);
         }
-
-        // Ovens
-        const drawOven = (oven, x, y, label) => {
-            const bg = oven.state === "burnt" ? "#475569" : (oven.state === "ready" ? "#fef08a" : "#fed7aa");
-            this.roundRect(ctx, x, y, 108, 86, 12, bg);
-            this.roundRect(ctx, x + 12, y + 26, 84, 40, 8, oven.state === "baking" ? "#fb923c" : "#334155", "#4a3326", 2);
-            ctx.fillStyle = "#4a3326";
-            ctx.font = "bold 12px -apple-system, sans-serif";
-            ctx.fillText(label, x + 12, y + 18);
-            if (oven.state === "baking") {
-                ctx.fillStyle = "#fff";
-                ctx.fillRect(x + 16, y + 54, 76, 6);
-                ctx.fillStyle = "#22c55e";
-                ctx.fillRect(x + 16, y + 54, 76 * oven.progress, 6);
-                ctx.font = "20px sans-serif";
-                ctx.fillText("🧁", x + 44, y + 48);
-            } else if (oven.state === "ready") {
-                ctx.font = "24px sans-serif";
-                ctx.fillText("🍰", x + 42, y + 54);
-                ctx.fillStyle = "#15803d";
-                ctx.fillText("烤好! 点取出", x + 20, y + 80);
-            } else if (oven.state === "burnt") {
-                ctx.font = "22px sans-serif";
-                ctx.fillText("💨", x + 42, y + 54);
-                ctx.fillStyle = "#fff";
-                ctx.fillText("烤糊了! 点清理", x + 14, y + 80);
-            }
-        };
-        drawOven(this.ovens[0], 286, 162, this.hasUpgrade("dual_oven") ? "🔥 快烤炉 1" : "🔥 烤箱 1");
-        if (this.hasUpgrade("dual_oven")) {
-            drawOven(this.ovens[1], 286, 66, "🔥 快烤炉 2");
-        }
-
-        // Coffee machine
-        this.roundRect(ctx, 416, 162, 96, 86, 12, this.coffee.state === "ready" ? "#d9f99d" : "#e2e8f0");
-        ctx.fillStyle = "#4a3326";
-        ctx.font = "bold 12px -apple-system, sans-serif";
-        ctx.fillText("☕ 拿铁咖啡机", 424, 180);
-        if (this.coffee.state === "brewing") {
-            ctx.fillStyle = "#78350f";
-            ctx.fillRect(430, 224, 68 * this.coffee.progress, 8);
-            ctx.font = "22px sans-serif";
-            ctx.fillText("☕", 452, 214);
-        } else if (this.coffee.state === "ready") {
-            ctx.font = "26px sans-serif";
-            ctx.fillText("☕✨", 442, 218);
+        if (this.board.readyBerries > 0) {
+            this.drawPill(ctx, 166, 188, 70, 22, "rgba(240, 253, 244, 0.94)", "#22c55e");
             ctx.fillStyle = "#15803d";
-            ctx.fillText("点取拿铁", 440, 240);
-        } else {
-            ctx.fillStyle = "#64748b";
-            ctx.fillText("点击现磨", 440, 218);
+            ctx.font = "bold 11px -apple-system, sans-serif";
+            ctx.fillText(`切好🍓 ×${this.board.readyBerries}`, 174, 203);
+        }
+        if (this.hasUpgrade("auto_chopper")) {
+            this.drawPill(ctx, 152, 272, 98, 20, "rgba(255, 250, 240, 0.9)", "#d97706");
+            ctx.fillStyle = "#92400e";
+            ctx.font = "bold 10px -apple-system, sans-serif";
+            ctx.fillText("⚙️ 自动切果运转中", 158, 286);
         }
 
-        // Assembly Plate
-        this.roundRect(ctx, 288, 274, 148, 86, 12, "#ffffff");
-        ctx.fillStyle = "#4a3326";
-        ctx.font = "bold 12px -apple-system, sans-serif";
-        ctx.fillText("🍽️ 组装装盘区", 316, 294);
+        // Assembly plate on the real right half of the prep table
         if (this.plate.hasCake) {
-            ctx.font = "32px sans-serif";
-            ctx.fillText(this.plate.hasBerry ? "🍓🍰" : "🍰", 332, 336);
-            ctx.fillStyle = "#b83b5e";
-            ctx.fillText(this.plate.hasBerry ? "点此出餐!" : "点加草莓或直接出餐", 300, 354);
-        } else {
-            ctx.fillStyle = "#94a3b8";
-            ctx.fillText("等待蛋糕胚出炉", 320, 330);
+            ctx.fillStyle = "rgba(255,255,255,0.92)";
+            ctx.beginPath();
+            ctx.ellipse(304, 244, 24, 9, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = "28px sans-serif";
+            ctx.fillText(this.plate.hasBerry ? "🍓🍰" : "🍰", this.plate.hasBerry ? 280 : 290, 244);
         }
 
-        // Kitchen Pass-through
-        this.roundRect(ctx, 462, 274, 134, 86, 12, "#fde8cd");
-        ctx.fillStyle = "#5c3d2e";
-        ctx.font = "bold 12px -apple-system, sans-serif";
-        ctx.fillText(this.hasUpgrade("conveyor") ? "🛎️ 传菜带 (自动)" : `🛎️ 传菜口 (${this.passWindow.length}/3)`, 476, 294);
+        // Live oven glow, progress ring & steam directly on the real cream oven door!
+        const maxOvens = this.hasUpgrade("dual_oven") ? 2 : 1;
+        for (let i = 0; i < maxOvens; i++) {
+            const o = this.ovens[i];
+            const ox = maxOvens === 2 ? (384 + i * 36) : 402;
+            const oy = 258;
+            if (o.state === "baking") {
+                ctx.fillStyle = "rgba(251, 146, 60, 0.35)";
+                ctx.beginPath();
+                ctx.arc(ox, oy, 22, 0, Math.PI * 2);
+                ctx.fill();
+                this.drawRingProgress(ctx, ox, oy, 15, o.progress, "#f97316");
+                this.drawSteam(ctx, ox, oy - 36, false);
+            } else if (o.state === "ready") {
+                this.drawRingProgress(ctx, ox, oy, 15, 1, "#22c55e");
+                ctx.font = "18px sans-serif";
+                ctx.fillText("🍰", ox - 9, oy + 6);
+                this.drawSteam(ctx, ox, oy - 36, false);
+            } else if (o.state === "burnt") {
+                this.drawRingProgress(ctx, ox, oy, 15, 1, "#475569");
+                ctx.font = "16px sans-serif";
+                ctx.fillText("💨", ox - 8, oy + 6);
+                this.drawSteam(ctx, ox, oy - 36, true);
+            }
+        }
+
+        // Live espresso machine brewing & steam directly on the real brass machine!
+        if (this.coffee.state === "brewing") {
+            this.drawRingProgress(ctx, 484, 196, 14, this.coffee.progress, "#92400e");
+            this.drawSteam(ctx, 484, 166, false);
+        } else if (this.coffee.state === "ready") {
+            this.drawRingProgress(ctx, 484, 196, 14, 1, "#22c55e");
+            ctx.font = "17px sans-serif";
+            ctx.fillText("☕", 475, 202);
+            this.drawSteam(ctx, 484, 166, false);
+        }
+
+        // Pass-through window dishes sitting on the real wooden sill!
+        if (this.hasUpgrade("conveyor")) {
+            ctx.fillStyle = "rgba(71, 85, 105, 0.75)";
+            ctx.beginPath();
+            ctx.roundRect(536, 214, 70, 10, 5);
+            ctx.fill();
+        }
         this.passWindow.forEach((d, i) => {
             ctx.font = "24px sans-serif";
-            ctx.fillText(DISHES[d].icon, 474 + i * 38, 336);
+            ctx.fillText(DISHES[d].icon, 536 + i * 24, 214);
         });
-
-        // Prep cat helper
-        if (this.hasUpgrade("cat_prep")) {
-            this.drawCatHelper(ctx, 198, 120, "#fb923c", "烘焙·年糕");
-        }
-
-        // Door back to dining (far right)
-        this.roundRect(ctx, 618, 120, 86, 176, 12, "#c98a5b");
-        this.roundRect(ctx, 632, 140, 56, 44, 8, "#dcf4ff");
-        ctx.fillStyle = "#fff";
-        ctx.font = "bold 13px -apple-system, sans-serif";
-        ctx.fillText("← 回餐厅", 632, 224);
     }
 }

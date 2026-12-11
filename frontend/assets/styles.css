@@ -1931,7 +1931,7 @@ body {
 .kitchen-canvas-wrap {
     position: relative;
     width: 100%;
-    aspect-ratio: 720 / 420;
+    aspect-ratio: 16 / 9;
     border-radius: 14px;
     overflow: hidden;
     border: 3px solid #e6c6a8;
