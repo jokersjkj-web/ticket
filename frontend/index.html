@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>票据管家 · 发票数量进出管理</title>
-    <link rel="stylesheet" href="./assets/styles.css?v=20261211">
+    <link rel="stylesheet" href="./assets/styles.css?v=20261211b">
 </head>
 <body>
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -138,13 +138,13 @@
                     <section class="tools-grid">
                         <article class="tool-card tool-card-bakery">
                             <div class="tool-card-top">
-                                <span class="pill pill-bakery">治愈水彩 · 手机/电脑</span>
-                                <span id="bakery-card-progress" class="tool-card-meta bakery-meta">🐱 1/4 · 💰 40</span>
+                                <span class="pill pill-bakery">Q版卡通 · 胡闹厨房 × 沙威玛</span>
+                                <span id="bakery-card-progress" class="tool-card-meta bakery-meta">第 1 天 · 💰 50</span>
                             </div>
-                            <h3>云朵猫咪甜品屋</h3>
-                            <p>吉卜力水彩风养猫 &amp; 甜品小屋：摸摸 4 只软萌小猫、制作草莓大福与舒芙蕾、装扮小屋、收集客人暖心手账，还有云端「悄悄话便利贴」墙。</p>
+                            <h3>动物甜品厨房</h3>
+                            <p>双场景自由切换（餐厅 ⇄ 后厨）：亲手切草莓、烤蛋糕、萃拿铁招待进店的萌宠顾客，用金币升级自动切果机、双槽防糊烤箱、传菜带与猫咪帮手！</p>
                             <div class="tool-card-actions">
-                                <button type="button" id="btn-launch-bakery" class="btn btn-bakery-primary">进入甜品屋</button>
+                                <button type="button" id="btn-launch-bakery" class="btn btn-bakery-primary">开始营业</button>
                             </div>
                         </article>
                         <article class="tool-card tool-card-featured">
@@ -166,39 +166,71 @@
                     </section>
                 </div>
 
-                <!-- 云朵猫咪甜品屋舞台 -->
-                <section id="bakery-stage" class="bakery-stage hidden" aria-label="云朵猫咪甜品屋">
+                <!-- Q 版扁平卡通双场景：动物甜品厨房 -->
+                <section id="bakery-stage" class="bakery-stage hidden" aria-label="动物甜品厨房">
                     <div class="bakery-topbar">
                         <div class="bakery-topbar-left">
                             <button type="button" id="btn-exit-bakery" class="btn btn-xs btn-ghost">← 返回</button>
-                            <strong class="bakery-brand">☁️ 云朵猫咪甜品屋</strong>
+                            <strong class="bakery-brand">🍰 动物甜品厨房</strong>
+                            <span id="kitchen-hud-day" class="pill pill-bakery">第 1 天</span>
                             <span id="bakery-save-status" class="bakery-save-tag">云端同步</span>
                         </div>
                         <div class="bakery-stats-bar">
-                            <span class="bakery-stat-pill">💰 <strong id="bakery-coins">40</strong></span>
-                            <span class="bakery-stat-pill">💗 <strong id="bakery-hearts">0</strong></span>
-                            <span class="bakery-stat-pill">🍰 <strong id="bakery-served">0</strong></span>
-                            <span class="bakery-stat-pill">🐱 <strong id="bakery-cats-count">1/4</strong></span>
-                            <button type="button" id="bakery-btn-notes" class="btn btn-xs btn-bakery-soft">💌 悄悄话</button>
+                            <span class="bakery-stat-pill">⏱ <strong id="kitchen-hud-time">75s</strong></span>
+                            <span class="bakery-stat-pill">💰 <strong id="kitchen-hud-coins">50</strong></span>
+                            <button type="button" id="btn-switch-scene" class="btn btn-xs btn-bakery-primary">🚪 切换至后厨</button>
+                            <button type="button" id="btn-kitchen-open-shop" class="btn btn-xs btn-bakery-soft">⚙️ 升级商店</button>
                             <button type="button" id="bakery-btn-save" class="btn btn-xs btn-ghost">保存</button>
                         </div>
                     </div>
 
-                    <div id="bakery-room-stage" class="bakery-room-stage">
-                        <img src="./assets/bakery/bg-cafe.jpg?v=20261211" alt="云朵猫咪甜品屋" class="bakery-bg-img" draggable="false">
-                        <div class="bakery-sunlight-layer" aria-hidden="true"></div>
-                        <div id="bakery-sprites-layer" class="bakery-sprites-layer"></div>
-                        <div class="bakery-tap-tip">点击地板上的小猫摸摸头 🐾</div>
+                    <div class="kitchen-canvas-wrap">
+                        <canvas id="kitchen-canvas" width="720" height="420" class="kitchen-canvas"></canvas>
+
+                        <!-- 开店准备浮层 -->
+                        <div id="kitchen-overlay-ready" class="kitchen-overlay">
+                            <div class="kitchen-modal-card">
+                                <div class="ks-kicker">ANIMAL DESSERT KITCHEN</div>
+                                <h3 id="kitchen-ready-title">第 1 天营业准备</h3>
+                                <p id="kitchen-ready-desc"></p>
+                                <div class="ks-modal-actions">
+                                    <button type="button" id="btn-kitchen-start" class="btn btn-bakery-primary">✨ 开门营业</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 每日打烊结算浮层 -->
+                        <div id="kitchen-overlay-summary" class="kitchen-overlay hidden">
+                            <div class="kitchen-modal-card">
+                                <div class="ks-kicker">DAY COMPLETE</div>
+                                <h3>今日打烊结算</h3>
+                                <div id="kitchen-summary-body" class="ks-summary-body"></div>
+                                <div class="ks-modal-actions">
+                                    <button type="button" id="btn-kitchen-to-shop" class="btn btn-bakery-soft">⚙️ 去升级流水线</button>
+                                    <button type="button" id="btn-kitchen-next-day" class="btn btn-bakery-primary">开启下一天 →</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 自动化流水线与猫咪员工升级商店 -->
+                        <div id="kitchen-overlay-shop" class="kitchen-overlay hidden">
+                            <div class="kitchen-modal-card kitchen-shop-card">
+                                <div class="ks-shop-header">
+                                    <h3>⚙️ 自动化设备与猫咪帮手</h3>
+                                    <span class="bakery-stat-pill">💰 <strong id="kitchen-shop-coins">0</strong></span>
+                                </div>
+                                <div id="kitchen-shop-list" class="ks-shop-list"></div>
+                                <div class="ks-modal-actions">
+                                    <button type="button" id="btn-shop-next-day" class="btn btn-bakery-primary">开始下一天营业 →</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="bakery-tabs" role="tablist">
-                        <button type="button" class="bakery-tab active" data-bakery-tab="counter">🍰 甜品吧台</button>
-                        <button type="button" class="bakery-tab" data-bakery-tab="cats">🐾 猫咪伙伴</button>
-                        <button type="button" class="bakery-tab" data-bakery-tab="shop">🎀 小屋装扮</button>
-                        <button type="button" class="bakery-tab" data-bakery-tab="notes">💌 悄悄话与手账</button>
+                    <div class="kitchen-bottom-bar">
+                        <div class="kitchen-tray-pill">🍽️ 手中托盘：<strong id="kitchen-tray">空托盘</strong></div>
+                        <div id="kitchen-radar" class="kitchen-radar">点击右侧木门可随时进后厨制作</div>
                     </div>
-
-                    <div id="bakery-tab-panel" class="bakery-tab-panel"></div>
                 </section>
 
                 <!-- 纯鼠标像素剧情剧场 -->
@@ -507,6 +539,6 @@
         </div>
     </div>
 
-    <script type="module" src="./assets/app.js?v=20261211"></script>
+    <script type="module" src="./assets/app.js?v=20261211b"></script>
 </body>
 </html>

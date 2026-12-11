@@ -1,6 +1,6 @@
-import { api, getToken, setToken } from "./api.js?v=20261211";
+import { api, getToken, setToken } from "./api.js?v=20261211b";
 import { PixelRpgGame } from "./pixel-rpg.js?v=20261209d";
-import { CatBakeryGame } from "./cat-bakery.js?v=20261211";
+import { CatBakeryGame } from "./cat-bakery.js?v=20261211b";
 
 const PRESET_UNITS = ["个", "平米", "卷", "件", "箱", "套", "米", "公斤"];
 
@@ -136,7 +136,7 @@ function ensureBakeryLoaded() {
             onToast: (msg, type) => toast(msg, type),
             onSummaryChange: info => {
                 if (els.bakeryCardProgress) {
-                    els.bakeryCardProgress.textContent = `🐱 ${info.cats}/${info.totalCats} · 💰 ${info.coins}`;
+                    els.bakeryCardProgress.textContent = `第 ${info.day} 天 · 💰 ${info.coins} · 升级 ${info.upgrades}/${info.totalUpgrades}`;
                 }
             }
         });
@@ -173,6 +173,7 @@ function switchTab(tab) {
     state.activeTab = tab;
     if (tab !== "tools") {
         state.rpgGame?.pause();
+        state.bakeryGame?.pause();
     }
     document.querySelectorAll("[data-nav]").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.nav === tab);
@@ -575,6 +576,7 @@ function bindEvents() {
         state.bakeryGame.open();
     });
     document.getElementById("btn-exit-bakery").addEventListener("click", () => {
+        state.bakeryGame?.pause();
         els.bakeryStage.classList.add("hidden");
         els.toolsHub.classList.remove("hidden");
     });
