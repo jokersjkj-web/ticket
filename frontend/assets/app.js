@@ -1,5 +1,6 @@
-import { api, getToken, setToken } from "./api.js?v=20261210";
+import { api, getToken, setToken } from "./api.js?v=20261211";
 import { PixelRpgGame } from "./pixel-rpg.js?v=20261209d";
+import { CatBakeryGame } from "./cat-bakery.js?v=20261211";
 
 const PRESET_UNITS = ["个", "平米", "卷", "件", "箱", "套", "米", "公斤"];
 
@@ -16,7 +17,9 @@ const state = {
     editorPreviewUrl: "",
     viewerObjectUrl: "",
     rpgGame: null,
-    rpgLoaded: false
+    rpgLoaded: false,
+    bakeryGame: null,
+    bakeryLoaded: false
 };
 
 const els = {
@@ -30,6 +33,8 @@ const els = {
     toolsHub: document.getElementById("tools-hub"),
     rpgStage: document.getElementById("rpg-stage"),
     rpgCardProgress: document.getElementById("rpg-card-progress"),
+    bakeryStage: document.getElementById("bakery-stage"),
+    bakeryCardProgress: document.getElementById("bakery-card-progress"),
     profileAvatar: document.getElementById("profile-avatar"),
     profileDisplayName: document.getElementById("profile-display-name"),
     profileUsername: document.getElementById("profile-username"),
@@ -106,8 +111,10 @@ function statusBadge(status) {
 function showAuthView() {
     state.user = null;
     state.rpgLoaded = false;
+    state.bakeryLoaded = false;
     state.rpgGame?.pause();
     els.rpgStage.classList.add("hidden");
+    els.bakeryStage.classList.add("hidden");
     els.toolsHub.classList.remove("hidden");
     els.appView.classList.add("hidden");
     els.authView.classList.remove("hidden");
@@ -120,6 +127,24 @@ function showAppView(user) {
     els.appView.classList.remove("hidden");
     switchTab(state.activeTab || "home");
     ensureRpgLoaded();
+    ensureBakeryLoaded();
+}
+
+function ensureBakeryLoaded() {
+    if (!state.bakeryGame) {
+        state.bakeryGame = new CatBakeryGame(els.bakeryStage, {
+            onToast: (msg, type) => toast(msg, type),
+            onSummaryChange: info => {
+                if (els.bakeryCardProgress) {
+                    els.bakeryCardProgress.textContent = `🐱 ${info.cats}/${info.totalCats} · 💰 ${info.coins}`;
+                }
+            }
+        });
+    }
+    if (!state.bakeryLoaded) {
+        state.bakeryLoaded = true;
+        state.bakeryGame.loadFromCloud();
+    }
 }
 
 function ensureRpgLoaded() {
@@ -540,9 +565,24 @@ function bindEvents() {
         btn.addEventListener("click", () => switchTab(btn.dataset.nav));
     });
 
+    // Launch / exit Cloud Cat Bakery
+    document.getElementById("btn-launch-bakery").addEventListener("click", () => {
+        ensureBakeryLoaded();
+        state.rpgGame?.pause();
+        els.rpgStage.classList.add("hidden");
+        els.toolsHub.classList.add("hidden");
+        els.bakeryStage.classList.remove("hidden");
+        state.bakeryGame.open();
+    });
+    document.getElementById("btn-exit-bakery").addEventListener("click", () => {
+        els.bakeryStage.classList.add("hidden");
+        els.toolsHub.classList.remove("hidden");
+    });
+
     // Launch / exit pixel RPG
     document.getElementById("btn-launch-rpg").addEventListener("click", async () => {
         ensureRpgLoaded();
+        els.bakeryStage.classList.add("hidden");
         els.toolsHub.classList.add("hidden");
         els.rpgStage.classList.remove("hidden");
         state.rpgGame.start();

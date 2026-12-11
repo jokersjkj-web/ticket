@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>票据管家 · 发票数量进出管理</title>
-    <link rel="stylesheet" href="./assets/styles.css?v=20261210">
+    <link rel="stylesheet" href="./assets/styles.css?v=20261211">
 </head>
 <body>
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -136,6 +136,17 @@
                         <p>工作之余的摸鱼角落，以及后续扩展工具入口。</p>
                     </section>
                     <section class="tools-grid">
+                        <article class="tool-card tool-card-bakery">
+                            <div class="tool-card-top">
+                                <span class="pill pill-bakery">治愈水彩 · 手机/电脑</span>
+                                <span id="bakery-card-progress" class="tool-card-meta bakery-meta">🐱 1/4 · 💰 40</span>
+                            </div>
+                            <h3>云朵猫咪甜品屋</h3>
+                            <p>吉卜力水彩风养猫 &amp; 甜品小屋：摸摸 4 只软萌小猫、制作草莓大福与舒芙蕾、装扮小屋、收集客人暖心手账，还有云端「悄悄话便利贴」墙。</p>
+                            <div class="tool-card-actions">
+                                <button type="button" id="btn-launch-bakery" class="btn btn-bakery-primary">进入甜品屋</button>
+                            </div>
+                        </article>
                         <article class="tool-card tool-card-featured">
                             <div class="tool-card-top">
                                 <span class="pill pill-used">纯鼠标 · 像素剧情</span>
@@ -152,13 +163,43 @@
                             <h3>Excel / CSV 导出</h3>
                             <p>按筛选条件一键导出发票台账与出库明细表格，方便对账与备份。</p>
                         </article>
-                        <article class="tool-card">
-                            <span class="pill pill-unused">待定</span>
-                            <h3>常用产品与规格库</h3>
-                            <p>维护常用产品名称和规格模板，录入发票时直接下拉选择，减少重复输入。</p>
-                        </article>
                     </section>
                 </div>
+
+                <!-- 云朵猫咪甜品屋舞台 -->
+                <section id="bakery-stage" class="bakery-stage hidden" aria-label="云朵猫咪甜品屋">
+                    <div class="bakery-topbar">
+                        <div class="bakery-topbar-left">
+                            <button type="button" id="btn-exit-bakery" class="btn btn-xs btn-ghost">← 返回</button>
+                            <strong class="bakery-brand">☁️ 云朵猫咪甜品屋</strong>
+                            <span id="bakery-save-status" class="bakery-save-tag">云端同步</span>
+                        </div>
+                        <div class="bakery-stats-bar">
+                            <span class="bakery-stat-pill">💰 <strong id="bakery-coins">40</strong></span>
+                            <span class="bakery-stat-pill">💗 <strong id="bakery-hearts">0</strong></span>
+                            <span class="bakery-stat-pill">🍰 <strong id="bakery-served">0</strong></span>
+                            <span class="bakery-stat-pill">🐱 <strong id="bakery-cats-count">1/4</strong></span>
+                            <button type="button" id="bakery-btn-notes" class="btn btn-xs btn-bakery-soft">💌 悄悄话</button>
+                            <button type="button" id="bakery-btn-save" class="btn btn-xs btn-ghost">保存</button>
+                        </div>
+                    </div>
+
+                    <div id="bakery-room-stage" class="bakery-room-stage">
+                        <img src="./assets/bakery/bg-cafe.jpg?v=20261211" alt="云朵猫咪甜品屋" class="bakery-bg-img" draggable="false">
+                        <div class="bakery-sunlight-layer" aria-hidden="true"></div>
+                        <div id="bakery-sprites-layer" class="bakery-sprites-layer"></div>
+                        <div class="bakery-tap-tip">点击地板上的小猫摸摸头 🐾</div>
+                    </div>
+
+                    <div class="bakery-tabs" role="tablist">
+                        <button type="button" class="bakery-tab active" data-bakery-tab="counter">🍰 甜品吧台</button>
+                        <button type="button" class="bakery-tab" data-bakery-tab="cats">🐾 猫咪伙伴</button>
+                        <button type="button" class="bakery-tab" data-bakery-tab="shop">🎀 小屋装扮</button>
+                        <button type="button" class="bakery-tab" data-bakery-tab="notes">💌 悄悄话与手账</button>
+                    </div>
+
+                    <div id="bakery-tab-panel" class="bakery-tab-panel"></div>
+                </section>
 
                 <!-- 纯鼠标像素剧情剧场 -->
                 <section id="rpg-stage" class="rpg-stage hidden" aria-label="最后四分钟的发条">
@@ -466,6 +507,6 @@
         </div>
     </div>
 
-    <script type="module" src="./assets/app.js?v=20261210"></script>
+    <script type="module" src="./assets/app.js?v=20261211"></script>
 </body>
 </html>
