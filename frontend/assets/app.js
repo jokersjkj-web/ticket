@@ -1,6 +1,6 @@
-import { api, getToken, setToken } from "./api.js?v=20261211d";
+import { api, getToken, setToken } from "./api.js?v=20261211e";
 import { PixelRpgGame } from "./pixel-rpg.js?v=20261209d";
-import { CatBakeryGame } from "./cat-bakery.js?v=20261211d";
+import { CatBakeryGame } from "./cat-bakery.js?v=20261211e";
 
 const PRESET_UNITS = ["个", "平米", "卷", "件", "箱", "套", "米", "公斤"];
 

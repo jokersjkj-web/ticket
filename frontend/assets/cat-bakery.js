@@ -1,4 +1,4 @@
-import { api } from "./api.js?v=20261211d";
+import { api } from "./api.js?v=20261211e";
 
 const GAME_CODE = "cat-kitchen-v2";
 const W = 720;
@@ -6,37 +6,64 @@ const H = 405;
 const DAY_DURATION = 75;
 
 const ASSETS = {
-    bgDining: "./assets/bakery/bg-cafe.jpg?v=20261211d",
-    bgKitchen: "./assets/bakery/bg-kitchen.jpg?v=20261211d",
-    pudding: "./assets/bakery/cat-pudding.png?v=20261211d",
-    marshmallow: "./assets/bakery/cat-marshmallow.png?v=20261211d",
-    mochi: "./assets/bakery/cat-mochi.png?v=20261211d",
-    sesame: "./assets/bakery/cat-sesame.png?v=20261211d"
+    bgDining: "./assets/bakery/bg-cafe.jpg?v=20261211e",
+    bgKitchen: "./assets/bakery/bg-kitchen.jpg?v=20261211e",
+    pudding: "./assets/bakery/cat-pudding.png?v=20261211e",
+    marshmallow: "./assets/bakery/cat-marshmallow.png?v=20261211e",
+    mochi: "./assets/bakery/cat-mochi.png?v=20261211e",
+    sesame: "./assets/bakery/cat-sesame.png?v=20261211e"
 };
 
+// 5 种配方：第 1~5 天每天解锁 1 种；烤箱/咖啡机需在商店解锁后制作对应甜品
 const DISHES = {
-    cake: {
-        id: "cake",
-        name: "香草蛋糕",
-        icon: "🍰",
-        price: 25,
-        recipe: "🥣面糊 → 🔥烤箱 → 🍽️装盘"
-    },
-    berry_cake: {
-        id: "berry_cake",
-        name: "草莓蛋糕",
-        icon: "🍓🍰",
-        price: 42,
-        recipe: "🍰烤蛋糕胚 + 🍓切草莓(3下) → 🍽️合体"
+    berry_cup: {
+        id: "berry_cup",
+        name: "鲜切草莓杯",
+        icon: "🍓",
+        price: 22,
+        unlockDay: 1,
+        reqUpgrade: null,
+        recipe: "🍓切草莓(3下) → 🍽️装盘"
     },
     latte: {
         id: "latte",
         name: "云朵拿铁",
         icon: "☕",
-        price: 32,
-        recipe: "☕点咖啡机萃好 → 直接端走"
+        price: 30,
+        unlockDay: 2,
+        reqUpgrade: "coffee",
+        recipe: "☕咖啡机萃取 → 端走"
+    },
+    cake: {
+        id: "cake",
+        name: "香草海绵蛋糕",
+        icon: "🍰",
+        price: 36,
+        unlockDay: 3,
+        reqUpgrade: "oven",
+        recipe: "🥣面糊 → 🔥烤箱烤熟 → 🍽️装盘"
+    },
+    berry_cake: {
+        id: "berry_cake",
+        name: "草莓奶油蛋糕",
+        icon: "🎂",
+        price: 52,
+        unlockDay: 4,
+        reqUpgrade: "oven",
+        recipe: "🍰烤蛋糕胚 + 🍓切草莓 → 🍽️合体"
+    },
+    berry_parfait: {
+        id: "berry_parfait",
+        name: "草莓拿铁芭菲",
+        icon: "🍨",
+        price: 64,
+        unlockDay: 5,
+        reqUpgrade: "coffee",
+        recipe: "🍓切草莓 + ☕拿铁 → 🍽️装盘合体"
     }
 };
+
+const DISH_ORDER = ["berry_cup", "latte", "cake", "berry_cake", "berry_parfait"];
 
 const GUEST_PROFILES = [
     { id: "pudding", name: "布丁", sprite: "pudding" },
@@ -45,17 +72,110 @@ const GUEST_PROFILES = [
     { id: "sesame", name: "芝麻", sprite: "sesame" }
 ];
 
+// 全部设备与自动化支持 3 层升级（Lv.1 → Lv.2 → Lv.3），速度逐层大幅提升
 const UPGRADES = [
-    { id: "auto_chopper", name: "自动切果机", icon: "⚙️", cost: 90, desc: "后厨木案板自动切果，每 4 秒产出切好的新鲜草莓" },
-    { id: "dual_oven", name: "双槽防糊快烤炉", icon: "🔥", cost: 130, desc: "烤箱升级双槽快烤、速度翻倍，烤好自动保温永不糊" },
-    { id: "conveyor", name: "传菜传送带", icon: "🛎️", cost: 150, desc: "后厨成品自动滑上传菜带直达餐厅吧台，免手动端" },
-    { id: "cat_cashier", name: "收银小猫 · 布丁", icon: "🐱", cost: 110, desc: "橘猫布丁坐镇餐厅吧台，自动帮你收取客人留下的金币" },
-    { id: "cat_prep", name: "烘焙小猫 · 年糕", icon: "🐾", cost: 180, desc: "三花猫年糕驻守后厨，空闲时自动烤面糊并装盘出餐" },
-    { id: "cat_server", name: "传菜小猫 · 芝麻", icon: "🐈‍⬛", cost: 240, desc: "黑猫芝麻在餐厅巡逻，自动把成品送到对应客人面前" }
+    {
+        id: "coffee",
+        name: "意式咖啡机",
+        icon: "☕",
+        category: "必备设备",
+        levels: [
+            { cost: 35, desc: "解锁咖啡机（第2天拿铁/第5天芭菲必备），2.6秒萃取" },
+            { cost: 85, desc: "高压萃取升级：1.5秒快速出杯" },
+            { cost: 150, desc: "涡轮咖啡机：0.8秒极速萃取 + 空闲自动续杯" }
+        ]
+    },
+    {
+        id: "oven",
+        name: "烘焙烤箱",
+        icon: "🔥",
+        category: "必备设备",
+        levels: [
+            { cost: 55, desc: "解锁单槽烤箱（第3/4天蛋糕必备），3.6秒烤熟" },
+            { cost: 110, desc: "升级双槽防糊烤箱：2.2秒快烤，永不烤糊" },
+            { cost: 190, desc: "涡轮双槽烤箱：1.2秒极速烤熟 + 自动出炉装盘" }
+        ]
+    },
+    {
+        id: "auto_chopper",
+        name: "自动切果机",
+        icon: "🔪",
+        category: "后厨自动化",
+        levels: [
+            { cost: 45, desc: "每 2.2 秒自动切好 1 份草莓（上限 4 份）" },
+            { cost: 95, desc: "每 1.2 秒高速自动切草莓（上限 6 份）" },
+            { cost: 165, desc: "每 0.6 秒极速连切草莓（上限 8 份）" }
+        ]
+    },
+    {
+        id: "cat_prep",
+        name: "烘焙小猫 · 年糕",
+        icon: "🐾",
+        category: "后厨自动化",
+        levels: [
+            { cost: 70, desc: "每 2.4 秒自动倒面糊 / 萃咖啡 / 装盘" },
+            { cost: 135, desc: "每 1.3 秒高效连贯备餐" },
+            { cost: 220, desc: "每 0.65 秒闪电备餐流水线" }
+        ]
+    },
+    {
+        id: "conveyor",
+        name: "智能传菜带",
+        icon: "🛎️",
+        category: "前厅自动化",
+        levels: [
+            { cost: 65, desc: "成品直接滑上前台传菜窗（传菜窗扩至 4 格）" },
+            { cost: 125, desc: "每 1.0 秒自动把盘中成品送前台（传菜窗 5 格）" },
+            { cost: 200, desc: "每 0.45 秒极速清盘直达前台（传菜窗 6 格）" }
+        ]
+    },
+    {
+        id: "cat_cashier",
+        name: "收银小猫 · 布丁",
+        icon: "🐱",
+        category: "前厅自动化",
+        levels: [
+            { cost: 60, desc: "每 1.6 秒自动收桌金币 + 15% 小费加成" },
+            { cost: 120, desc: "每 0.85 秒快手收银 + 30% 小费加成" },
+            { cost: 195, desc: "每 0.35 秒秒收金币 + 50% 豪华小费加成" }
+        ]
+    },
+    {
+        id: "cat_server",
+        name: "传菜小猫 · 芝麻",
+        icon: "🐈‍⬛",
+        category: "前厅自动化",
+        levels: [
+            { cost: 85, desc: "每 1.8 秒自动从传菜窗给客人上菜" },
+            { cost: 155, desc: "每 0.95 秒敏捷跑堂，客人耐心 +20%" },
+            { cost: 240, desc: "每 0.4 秒极速上菜，客人耐心 +40%" }
+        ]
+    }
 ];
 
 function defaultProgress() {
-    return { day: 1, coins: 50, totalServed: 0, upgrades: [] };
+    return {
+        day: 1,
+        coins: 50,
+        totalServed: 0,
+        upgradeLevels: {},
+        seenHints: []
+    };
+}
+
+function normalizeProgress(raw) {
+    const p = { ...defaultProgress(), ...(raw || {}) };
+    const levels = { ...(p.upgradeLevels || {}) };
+    // 兼容旧版布尔 upgrades 数组存档
+    if (Array.isArray(p.upgrades)) {
+        for (const id of p.upgrades) {
+            if (id === "dual_oven") levels.oven = Math.max(levels.oven || 0, 2);
+            else if (UPGRADES.some(u => u.id === id)) levels[id] = Math.max(levels[id] || 0, 1);
+        }
+    }
+    p.upgradeLevels = levels;
+    p.seenHints = Array.isArray(p.seenHints) ? p.seenHints : [];
+    return p;
 }
 
 export class CatBakeryGame {
@@ -73,8 +193,9 @@ export class CatBakeryGame {
         this.tick = 0;
 
         this.phase = "ready"; // ready | playing | summary | shop
+        this.shopFromSummary = false;
         this.scene = "dining"; // dining | kitchen
-        this.sceneFade = 0; // smooth transition fade alpha
+        this.sceneFade = 0;
         this.timeLeft = DAY_DURATION;
         this.dayCoins = 0;
         this.dayServed = 0;
@@ -97,12 +218,12 @@ export class CatBakeryGame {
         ];
         this.board = { hasBerry: false, chops: 0, readyBerries: 0, knifeAnim: 0 };
         this.coffee = { state: "empty", progress: 0 };
-        this.plate = { hasCake: false, hasBerry: false, bounce: 0 };
+        this.plate = { hasCake: false, hasBerry: false, hasCoffee: false, bounce: 0 };
 
-        this.autoTimers = { chopper: 0, prep: 0, cashier: 0, server: 0 };
+        this.autoTimers = { chopper: 0, prep: 0, conveyor: 0, cashier: 0, server: 0 };
         this.effects = [];
         this.particles = [];
-        this.flyingItems = []; // parabolic flying food/coin tweens
+        this.flyingItems = [];
         this.ripples = [];
         this.hoverZone = null;
 
@@ -119,15 +240,50 @@ export class CatBakeryGame {
         this.bindEvents();
     }
 
+    getLevel(id) {
+        return this.progress.upgradeLevels[id] || 0;
+    }
+
     hasUpgrade(id) {
-        return this.progress.upgrades.includes(id);
+        return this.getLevel(id) > 0;
+    }
+
+    getPassCapacity() {
+        const lv = this.getLevel("conveyor");
+        return lv === 0 ? 3 : (3 + lv); // 3 / 4 / 5 / 6
+    }
+
+    getMaxBerries() {
+        const lv = this.getLevel("auto_chopper");
+        return [4, 4, 6, 8][lv] || 4;
+    }
+
+    getActiveMenu() {
+        const menu = DISH_ORDER.filter(id => {
+            const d = DISHES[id];
+            if (d.unlockDay > this.progress.day) return false;
+            if (d.reqUpgrade && this.getLevel(d.reqUpgrade) < 1) return false;
+            return true;
+        });
+        return menu.length ? menu : ["berry_cup"];
+    }
+
+    markHintSeen(stepKey) {
+        if (!stepKey) return;
+        if (!this.progress.seenHints.includes(stepKey)) {
+            this.progress.seenHints.push(stepKey);
+        }
+    }
+
+    isHintUnseen(stepKey) {
+        return !this.progress.seenHints.includes(stepKey);
     }
 
     async loadFromCloud() {
         try {
             const res = await api.loadGameSave(GAME_CODE);
             if (res && res.saveData) {
-                this.progress = { ...defaultProgress(), ...JSON.parse(res.saveData) };
+                this.progress = normalizeProgress(JSON.parse(res.saveData));
             } else {
                 this.progress = defaultProgress();
             }
@@ -136,6 +292,7 @@ export class CatBakeryGame {
         }
         this.loaded = true;
         this.updateHud();
+        if (this.phase === "ready") this.showOverlay("ready");
         this.emitSummary();
     }
 
@@ -157,11 +314,12 @@ export class CatBakeryGame {
 
     emitSummary() {
         if (!this.onSummaryChange) return;
+        const totalLv = UPGRADES.reduce((sum, u) => sum + this.getLevel(u.id), 0);
         this.onSummaryChange({
             day: this.progress.day,
             coins: this.progress.coins,
-            upgrades: this.progress.upgrades.length,
-            totalUpgrades: UPGRADES.length
+            upgrades: totalLv,
+            totalUpgrades: UPGRADES.length * 3
         });
     }
 
@@ -186,6 +344,7 @@ export class CatBakeryGame {
 
     startDay() {
         this.phase = "playing";
+        this.shopFromSummary = false;
         this.scene = "dining";
         this.sceneFade = 0.6;
         this.timeLeft = DAY_DURATION;
@@ -201,7 +360,8 @@ export class CatBakeryGame {
         this.ovens.forEach(o => { o.state = "empty"; o.progress = 0; o.burnTimer = 0; });
         this.board = { hasBerry: false, chops: 0, readyBerries: 0, knifeAnim: 0 };
         this.coffee = { state: "empty", progress: 0 };
-        this.plate = { hasCake: false, hasBerry: false, bounce: 0 };
+        this.plate = { hasCake: false, hasBerry: false, hasCoffee: false, bounce: 0 };
+        this.autoTimers = { chopper: 0, prep: 0, conveyor: 0, cashier: 0, server: 0 };
         this.effects = [];
         this.particles = [];
         this.flyingItems = [];
@@ -232,14 +392,23 @@ export class CatBakeryGame {
             const desc = this.rootEl.querySelector("#kitchen-ready-desc");
             if (title) title.textContent = `第 ${this.progress.day} 天营业准备`;
             if (desc) {
-                desc.innerHTML = `
-                    <div class="ks-recipe-preview">
-                        <div>🍰 <strong>香草蛋糕</strong>：${DISHES.cake.recipe}</div>
-                        <div>🍓 <strong>草莓蛋糕</strong>：${DISHES.berry_cake.recipe}</div>
-                        ${this.progress.day >= 2 ? `<div>☕ <strong>云朵拿铁</strong>：${DISHES.latte.recipe}</div>` : ""}
-                    </div>
-                    <p style="margin-top:8px;">跟着画面里跳动的 <strong>👇 指引气泡</strong> 点击就能丝滑上手！</p>
-                `;
+                const unlockedByDay = DISH_ORDER.filter(id => DISHES[id].unlockDay <= this.progress.day);
+                const missingEq = [];
+                const rows = unlockedByDay.map(id => {
+                    const d = DISHES[id];
+                    const locked = d.reqUpgrade && this.getLevel(d.reqUpgrade) < 1;
+                    if (locked) {
+                        const eqName = UPGRADES.find(u => u.id === d.reqUpgrade)?.name || "设备";
+                        if (!missingEq.includes(eqName)) missingEq.push(eqName);
+                    }
+                    const badge = d.unlockDay === this.progress.day ? `<span class="ks-new-tag">今日新配方</span>` : "";
+                    const lockTag = locked ? `<span class="ks-lock-tag">🔒 需先买设备</span>` : "";
+                    return `<div class="${locked ? "ks-recipe-locked" : ""}">${d.icon} <strong>${d.name}</strong>${badge}${lockTag}：${d.recipe}</div>`;
+                }).join("");
+                const tip = missingEq.length
+                    ? `<p class="ks-unlock-callout">💡 去「⚙️ 升级商店」购买 <strong>${missingEq.join("、")}</strong> 即可在今日制作新配方！</p>`
+                    : `<p style="margin-top:8px;">共 5 种配方，每天解锁 1 种；每个步骤仅提示一次，上手不打扰。</p>`;
+                desc.innerHTML = `<div class="ks-recipe-preview">${rows}</div>${tip}`;
             }
         } else if (mode === "shop") {
             this.renderShopOverlay();
@@ -249,32 +418,55 @@ export class CatBakeryGame {
     renderSummaryOverlay() {
         const box = this.rootEl.querySelector("#kitchen-summary-body");
         if (!box) return;
+        const nextDish = DISH_ORDER.map(id => DISHES[id]).find(d => d.unlockDay === this.progress.day + 1);
+        const nextHint = nextDish
+            ? `<div class="ks-stat-row next-unlock"><span>明日（第 ${this.progress.day + 1} 天）新配方</span><strong>${nextDish.icon} ${nextDish.name}</strong></div>`
+            : "";
         box.innerHTML = `
             <div class="ks-stat-row"><span>今日服务小动物</span><strong>${this.dayServed} 位</strong></div>
             <div class="ks-stat-row"><span>今日营业收入</span><strong>+${this.dayCoins} 💰</strong></div>
             <div class="ks-stat-row"><span>超时离开客人</span><strong>${this.dayMissed} 位</strong></div>
             <div class="ks-stat-row total"><span>当前总金币</span><strong>${this.progress.coins} 💰</strong></div>
+            ${nextHint}
         `;
     }
 
     renderShopOverlay() {
         const list = this.rootEl.querySelector("#kitchen-shop-list");
         const coinLabel = this.rootEl.querySelector("#kitchen-shop-coins");
+        const nextBtn = this.rootEl.querySelector("#btn-shop-next-day");
         if (coinLabel) coinLabel.textContent = this.progress.coins;
+        if (nextBtn) {
+            nextBtn.textContent = this.shopFromSummary
+                ? `开始第 ${this.progress.day + 1} 天营业 →`
+                : `开始第 ${this.progress.day} 天营业 →`;
+        }
         if (!list) return;
 
         list.innerHTML = UPGRADES.map(u => {
-            const bought = this.hasUpgrade(u.id);
+            const lv = this.getLevel(u.id);
+            const maxLv = u.levels.length;
+            const isMax = lv >= maxLv;
+            const nextTier = isMax ? null : u.levels[lv];
+            const curDesc = lv > 0 ? u.levels[lv - 1].desc : "尚未解锁";
+            const dots = Array.from({ length: maxLv }, (_, idx) =>
+                `<span class="ks-lv-dot ${idx < lv ? "on" : ""}"></span>`
+            ).join("");
+
             return `
-                <div class="ks-shop-card ${bought ? "bought" : ""}">
+                <div class="ks-shop-card ${isMax ? "bought" : (lv > 0 ? "upgraded" : "")}">
                     <div class="ks-shop-icon">${u.icon}</div>
                     <div class="ks-shop-info">
-                        <div class="ks-shop-name">${u.name}</div>
-                        <div class="ks-shop-desc">${u.desc}</div>
+                        <div class="ks-shop-title-row">
+                            <span class="ks-shop-name">${u.name}</span>
+                            <span class="ks-shop-cat">${u.category}</span>
+                            <span class="ks-lv-dots">${dots} <em>Lv.${lv}/${maxLv}</em></span>
+                        </div>
+                        <div class="ks-shop-desc">${isMax ? `已满级：${curDesc}` : `下一级 (Lv.${lv + 1})：${nextTier.desc}`}</div>
                     </div>
-                    <button type="button" class="btn btn-xs ${bought ? "btn-ghost" : "btn-bakery-primary"}"
-                        data-buy-upgrade="${u.id}" ${bought ? "disabled" : ""}>
-                        ${bought ? "已启用" : `${u.cost} 💰`}
+                    <button type="button" class="btn btn-xs ${isMax ? "btn-ghost" : "btn-bakery-primary"}"
+                        data-buy-upgrade="${u.id}" ${isMax ? "disabled" : ""}>
+                        ${isMax ? "已满级" : (lv === 0 ? `解锁 ${nextTier.cost}💰` : `升级 ${nextTier.cost}💰`)}
                     </button>
                 </div>
             `;
@@ -283,24 +475,33 @@ export class CatBakeryGame {
         list.querySelectorAll("[data-buy-upgrade]").forEach(btn => {
             btn.addEventListener("click", () => {
                 const u = UPGRADES.find(x => x.id === btn.dataset.buyUpgrade);
-                if (!u || this.hasUpgrade(u.id)) return;
-                if (this.progress.coins < u.cost) {
-                    this.onToast(`金币还差 ${u.cost - this.progress.coins}`, "error");
+                if (!u) return;
+                const lv = this.getLevel(u.id);
+                if (lv >= u.levels.length) return;
+                const tier = u.levels[lv];
+                if (this.progress.coins < tier.cost) {
+                    this.onToast(`金币还差 ${tier.cost - this.progress.coins}`, "error");
                     return;
                 }
-                this.progress.coins -= u.cost;
-                this.progress.upgrades.push(u.id);
+                this.progress.coins -= tier.cost;
+                this.progress.upgradeLevels[u.id] = lv + 1;
                 this.saveToCloud(true);
                 this.renderShopOverlay();
                 this.updateHud();
-                this.onToast(`已升级「${u.name}」，下一天营业立即生效！`, "success");
+                this.onToast(`已将「${u.name}」升至 Lv.${lv + 1}！`, "success");
             });
         });
     }
 
     bindEvents() {
         this.rootEl.querySelector("#btn-kitchen-start")?.addEventListener("click", () => this.startDay());
+        this.rootEl.querySelector("#btn-ready-open-shop")?.addEventListener("click", () => {
+            this.shopFromSummary = false;
+            this.phase = "shop";
+            this.showOverlay("shop");
+        });
         this.rootEl.querySelector("#btn-kitchen-to-shop")?.addEventListener("click", () => {
+            this.shopFromSummary = true;
             this.phase = "shop";
             this.showOverlay("shop");
         });
@@ -310,8 +511,10 @@ export class CatBakeryGame {
             this.startDay();
         });
         this.rootEl.querySelector("#btn-shop-next-day")?.addEventListener("click", () => {
-            this.progress.day += 1;
-            this.saveToCloud(true);
+            if (this.shopFromSummary) {
+                this.progress.day += 1;
+                this.saveToCloud(true);
+            }
             this.startDay();
         });
         this.rootEl.querySelector("#btn-switch-scene")?.addEventListener("click", () => {
@@ -330,6 +533,7 @@ export class CatBakeryGame {
                 this.onToast("营业打烊后才能进入升级商店哦");
                 return;
             }
+            this.shopFromSummary = this.phase === "summary";
             this.phase = "shop";
             this.showOverlay("shop");
         });
@@ -365,74 +569,101 @@ export class CatBakeryGame {
     }
 
     switchScene(target) {
+        if (target === "kitchen") this.markHintSeen("go_kitchen");
+        if (target === "dining") this.markHintSeen("go_dining");
         this.scene = target;
         this.sceneFade = 0.55;
         this.hoverZone = null;
         this.updateHud();
     }
 
-    // --- Smart Step Guidance (Always tells player the most helpful next click!) ---
+    // --- 一次性步骤引导：每个步骤只提示一次，完成后永久不再弹窗 ---
     getSmartHint() {
         const waitingGuests = this.tables.filter(t => t.guest && t.guest.state === "waiting");
         const neededOrders = waitingGuests.map(t => t.guest.order);
         const coinTable = this.tables.findIndex(t => t.coin > 0);
-        const maxOvens = this.hasUpgrade("dual_oven") ? 2 : 1;
+        const ovenLv = this.getLevel("oven");
+        const maxOvens = ovenLv >= 2 ? 2 : (ovenLv === 1 ? 1 : 0);
         const activeOvens = this.ovens.slice(0, maxOvens);
 
-        // Check if we can immediately serve a guest in dining room
         const servableTableIdx = this.tables.findIndex(t =>
             t.guest && t.guest.state === "waiting" &&
             (this.tray.includes(t.guest.order) || this.passWindow.includes(t.guest.order))
         );
 
+        const maybe = (stepKey, zoneId, text) =>
+            this.isHintUnseen(stepKey) ? { stepKey, zoneId, text } : null;
+
         if (this.scene === "dining") {
-            if (servableTableIdx >= 0) {
-                return { zoneId: `table_${servableTableIdx}`, text: "👇 点我上菜!" };
-            }
-            if (coinTable >= 0) {
-                return { zoneId: `table_${coinTable}`, text: "👇 点我收金币!" };
-            }
-            if (waitingGuests.length > 0) {
-                return { zoneId: "door_kitchen", text: "👇 去后厨做餐!" };
-            }
+            if (servableTableIdx >= 0) return maybe("serve_guest", `table_${servableTableIdx}`, "👇 点我上菜!");
+            if (coinTable >= 0) return maybe("collect_coin", `table_${coinTable}`, "👇 点我收金币!");
+            if (waitingGuests.length > 0) return maybe("go_kitchen", "door_kitchen", "👇 去后厨做餐!");
             return null;
         }
 
-        // In Kitchen: guide step by step for the first waiting order!
-        if (servableTableIdx >= 0) {
-            return { zoneId: "door_dining", text: "👇 做好了! 回餐厅上菜" };
-        }
-        if (activeOvens.some(o => o.state === "burnt")) {
-            return { zoneId: "oven_0", text: "👇 点我清理糊蛋糕" };
-        }
+        if (servableTableIdx >= 0) return maybe("go_dining", "door_dining", "👇 做好了! 回餐厅上菜");
+        if (activeOvens.some(o => o.state === "burnt")) return maybe("clear_burnt", "oven_0", "👇 点我清理糊蛋糕");
         if (activeOvens.some(o => o.state === "ready") && !this.plate.hasCake) {
-            return { zoneId: "oven_0", text: "👇 烤好了! 点我出炉" };
+            return maybe("take_oven", "oven_0", "👇 烤好了! 点我出炉");
         }
 
         const primaryOrder = neededOrders[0];
         if (!primaryOrder) return null;
 
-        if (primaryOrder === "latte") {
-            if (this.coffee.state === "ready") return { zoneId: "coffee", text: "👇 拿铁好了! 点我端走" };
-            if (this.coffee.state === "empty") return { zoneId: "coffee", text: "👇 点我萃拿铁" };
-            return null;
+        if (primaryOrder === "berry_cup") {
+            if (this.plate.hasBerry && !this.plate.hasCake && !this.plate.hasCoffee) {
+                return maybe("plate_berry_cup", "plate", "👇 点我端走草莓杯!");
+            }
+            if (this.board.readyBerries > 0) return maybe("plate_berry_cup", "plate", "👇 点我装盘草莓杯!");
+            if (this.board.hasBerry) return maybe("chop_berry", "board", `👇 连点切草莓 (${this.board.chops}/3)`);
+            return maybe("grab_berry", "shelf_berry", "👇 先点我拿草莓");
         }
 
-        if (primaryOrder === "berry_cake") {
-            if (this.plate.hasCake && this.plate.hasBerry) return { zoneId: "plate", text: "👇 点我端走草莓蛋糕!" };
-            if (this.plate.hasCake && this.board.readyBerries > 0) return { zoneId: "plate", text: "👇 点我加草莓合体!" };
-            if (this.board.hasBerry) return { zoneId: "board", text: `👇 连点切草莓 (${this.board.chops}/3)` };
-            if (this.board.readyBerries === 0) return { zoneId: "shelf_berry", text: "👇 先点我拿草莓" };
-            if (!this.plate.hasCake && activeOvens.every(o => o.state === "empty")) {
-                return { zoneId: "shelf_batter", text: "👇 点我取面糊烤蛋糕" };
+        if (primaryOrder === "latte") {
+            if (this.coffee.state === "ready") return maybe("take_coffee", "coffee", "👇 拿铁好了! 点我端走");
+            if (this.coffee.state === "empty" && this.getLevel("coffee") > 0) {
+                return maybe("brew_coffee", "coffee", "👇 点我萃取拿铁");
             }
             return null;
         }
 
-        // primaryOrder === "cake"
-        if (this.plate.hasCake) return { zoneId: "plate", text: "👇 点我端走蛋糕!" };
-        if (activeOvens.every(o => o.state === "empty")) {
-            return { zoneId: "shelf_batter", text: "👇 点我取面糊进烤箱" };
+        if (primaryOrder === "berry_parfait") {
+            if (this.plate.hasBerry && this.plate.hasCoffee) {
+                return maybe("combine_parfait", "plate", "👇 点我端走草莓芭菲!");
+            }
+            if (this.plate.hasBerry && this.coffee.state === "ready") {
+                return maybe("combine_parfait", "plate", "👇 点我倒入拿铁合体!");
+            }
+            if (!this.plate.hasBerry && this.board.readyBerries > 0) {
+                return maybe("combine_parfait", "plate", "👇 点我先放草莓进盘");
+            }
+            if (!this.plate.hasBerry && this.board.hasBerry) {
+                return maybe("chop_berry", "board", `👇 连点切草莓 (${this.board.chops}/3)`);
+            }
+            if (!this.plate.hasBerry && this.board.readyBerries === 0) {
+                return maybe("grab_berry", "shelf_berry", "👇 先点我拿草莓");
+            }
+            if (this.coffee.state === "empty" && this.getLevel("coffee") > 0) {
+                return maybe("brew_coffee", "coffee", "👇 点我萃取拿铁");
+            }
+            return null;
+        }
+
+        if (primaryOrder === "berry_cake") {
+            if (this.plate.hasCake && this.plate.hasBerry) return maybe("combine_berry_cake", "plate", "👇 点我端走草莓蛋糕!");
+            if (this.plate.hasCake && this.board.readyBerries > 0) return maybe("combine_berry_cake", "plate", "👇 点我加草莓合体!");
+            if (this.board.hasBerry) return maybe("chop_berry", "board", `👇 连点切草莓 (${this.board.chops}/3)`);
+            if (this.board.readyBerries === 0) return maybe("grab_berry", "shelf_berry", "👇 先点我拿草莓");
+            if (!this.plate.hasCake && maxOvens > 0 && activeOvens.every(o => o.state === "empty")) {
+                return maybe("pour_batter", "shelf_batter", "👇 点我取面糊烤蛋糕");
+            }
+            return null;
+        }
+
+        // cake
+        if (this.plate.hasCake) return maybe("plate_cake", "plate", "👇 点我端走蛋糕!");
+        if (maxOvens > 0 && activeOvens.every(o => o.state === "empty")) {
+            return maybe("pour_batter", "shelf_batter", "👇 点我取面糊进烤箱");
         }
         return null;
     }
@@ -483,7 +714,7 @@ export class CatBakeryGame {
     }
 
     spawnFlyingItem(icon, x1, y1, x2, y2, onArrive = null) {
-        this.flyingItems.push({ icon, x1, y1, x2, y2, t: 0, duration: 0.36, onArrive });
+        this.flyingItems.push({ icon, x1, y1, x2, y2, t: 0, duration: 0.34, onArrive });
     }
 
     spawnParticles(x, y, color, count = 8) {
@@ -499,6 +730,20 @@ export class CatBakeryGame {
                 life: 0.65 + Math.random() * 0.3
             });
         }
+    }
+
+    getPlateDishId() {
+        if (this.plate.hasCake && this.plate.hasBerry) return "berry_cake";
+        if (this.plate.hasBerry && this.plate.hasCoffee) return "berry_parfait";
+        if (this.plate.hasCake) return "cake";
+        if (this.plate.hasBerry) return "berry_cup";
+        return null;
+    }
+
+    clearPlate() {
+        this.plate.hasCake = false;
+        this.plate.hasBerry = false;
+        this.plate.hasCoffee = false;
     }
 
     handleZoneClick(z, cx, cy) {
@@ -526,6 +771,7 @@ export class CatBakeryGame {
         if (z.id.startsWith("table_")) {
             const t = this.tables[z.tableIdx];
             if (t.coin > 0) {
+                this.markHintSeen("collect_coin");
                 const earned = t.coin;
                 t.coin = 0;
                 this.spawnParticles(t.x, t.y - 20, "#facc15", 10);
@@ -538,9 +784,9 @@ export class CatBakeryGame {
                 return;
             }
             if (t.guest && t.guest.state === "waiting") {
-                // Smooth UX: check tray first, then passWindow directly so player never gets stuck!
                 const trayIdx = this.tray.findIndex(d => d === t.guest.order);
                 if (trayIdx >= 0) {
+                    this.markHintSeen("serve_guest");
                     const dish = this.tray.splice(trayIdx, 1)[0];
                     this.spawnFlyingItem(DISHES[dish].icon, 360, 390, t.x, t.y - 54, () => this.serveGuest(t, dish));
                     this.updateHud();
@@ -548,6 +794,7 @@ export class CatBakeryGame {
                 }
                 const pwIdx = this.passWindow.findIndex(d => d === t.guest.order);
                 if (pwIdx >= 0) {
+                    this.markHintSeen("serve_guest");
                     const dish = this.passWindow.splice(pwIdx, 1)[0];
                     this.spawnFlyingItem(DISHES[dish].icon, 480, 224, t.x, t.y - 54, () => this.serveGuest(t, dish));
                     this.updateHud();
@@ -560,12 +807,18 @@ export class CatBakeryGame {
 
         // --- KITCHEN ---
         if (z.id === "shelf_batter") {
-            const maxOvens = this.hasUpgrade("dual_oven") ? 2 : 1;
+            const ovenLv = this.getLevel("oven");
+            if (ovenLv < 1) {
+                this.addEffect(cx, cy, "🔒 请先在升级商店解锁「烘焙烤箱」", "#b45309");
+                return;
+            }
+            const maxOvens = ovenLv >= 2 ? 2 : 1;
             const slot = this.ovens.slice(0, maxOvens).find(o => o.state === "empty");
             if (!slot) {
                 this.addEffect(cx, cy, "烤箱已满！", "#d97706");
                 return;
             }
+            this.markHintSeen("pour_batter");
             slot.state = "baking";
             slot.progress = 0;
             slot.burnTimer = 0;
@@ -580,6 +833,7 @@ export class CatBakeryGame {
                 this.addEffect(202, 206, "案板上已有草莓，点案板切！", "#e11d48");
                 return;
             }
+            this.markHintSeen("grab_berry");
             this.board.hasBerry = true;
             this.board.chops = 0;
             this.spawnFlyingItem("🍓", 74, 286, 202, 232);
@@ -588,8 +842,8 @@ export class CatBakeryGame {
         }
 
         if (z.id === "board") {
-            // Smooth UX: clicking empty board automatically grabs a strawberry & starts chopping!
             if (!this.board.hasBerry) {
+                this.markHintSeen("grab_berry");
                 this.board.hasBerry = true;
                 this.board.chops = 1;
                 this.board.knifeAnim = 1.0;
@@ -604,22 +858,29 @@ export class CatBakeryGame {
             if (this.board.chops < 3) {
                 this.addEffect(202, 202, `切! (${this.board.chops}/3)`, "#e11d48");
             } else {
+                this.markHintSeen("chop_berry");
                 this.board.hasBerry = false;
                 this.board.chops = 0;
-                this.board.readyBerries = Math.min(4, this.board.readyBerries + 1);
+                this.board.readyBerries = Math.min(this.getMaxBerries(), this.board.readyBerries + 1);
                 this.addEffect(202, 198, "草莓切好啦 🍓✨", "#15803d");
             }
             return;
         }
 
         if (z.id === "oven_0") {
-            const maxOvens = this.hasUpgrade("dual_oven") ? 2 : 1;
+            const ovenLv = this.getLevel("oven");
+            if (ovenLv < 1) {
+                this.addEffect(cx, cy, "🔒 烤箱需在升级商店解锁 (55💰)", "#b45309");
+                return;
+            }
+            const maxOvens = ovenLv >= 2 ? 2 : 1;
             const readySlot = this.ovens.slice(0, maxOvens).find(o => o.state === "ready");
             if (readySlot) {
-                if (this.plate.hasCake) {
-                    this.addEffect(cx, cy, "装盘台已有蛋糕胚，先点装盘台！", "#d97706");
+                if (this.plate.hasCake || this.plate.hasCoffee) {
+                    this.addEffect(cx, cy, "装盘台正忙，先点装盘台端走！", "#d97706");
                     return;
                 }
+                this.markHintSeen("take_oven");
                 readySlot.state = "empty";
                 readySlot.progress = 0;
                 this.spawnFlyingItem("🍰", 400, 252, 304, 236, () => {
@@ -632,6 +893,7 @@ export class CatBakeryGame {
             }
             const burntSlot = this.ovens.slice(0, maxOvens).find(o => o.state === "burnt");
             if (burntSlot) {
+                this.markHintSeen("clear_burnt");
                 burntSlot.state = "empty";
                 burntSlot.progress = 0;
                 burntSlot.burnTimer = 0;
@@ -641,6 +903,7 @@ export class CatBakeryGame {
             }
             const emptySlot = this.ovens.slice(0, maxOvens).find(o => o.state === "empty");
             if (emptySlot) {
+                this.markHintSeen("pour_batter");
                 emptySlot.state = "baking";
                 emptySlot.progress = 0;
                 this.spawnFlyingItem("🥣", 74, 165, 400, 252);
@@ -652,12 +915,31 @@ export class CatBakeryGame {
         }
 
         if (z.id === "coffee") {
+            const coffeeLv = this.getLevel("coffee");
+            if (coffeeLv < 1) {
+                this.addEffect(cx, cy, "🔒 咖啡机需在升级商店解锁 (35💰)", "#b45309");
+                return;
+            }
             if (this.coffee.state === "empty") {
+                this.markHintSeen("brew_coffee");
                 this.coffee.state = "brewing";
                 this.coffee.progress = 0;
                 this.addEffect(cx, cy, "现磨萃取拿铁 ☕", "#78350f");
             } else if (this.coffee.state === "ready") {
+                const wantsParfait = this.tables.some(t => t.guest?.state === "waiting" && t.guest.order === "berry_parfait");
+                if (wantsParfait && this.plate.hasBerry && !this.plate.hasCake && !this.plate.hasCoffee) {
+                    this.markHintSeen("combine_parfait");
+                    this.coffee.state = "empty";
+                    this.coffee.progress = 0;
+                    this.spawnFlyingItem("☕", 484, 196, 304, 236, () => {
+                        this.plate.hasCoffee = true;
+                        this.plate.bounce = 1.0;
+                    });
+                    this.addEffect(304, 202, "合体成草莓芭菲 🍨", "#9333ea");
+                    return;
+                }
                 if (this.pushFinishedDish("latte", 484, 196)) {
+                    this.markHintSeen("take_coffee");
                     this.coffee.state = "empty";
                     this.coffee.progress = 0;
                 }
@@ -668,57 +950,90 @@ export class CatBakeryGame {
         }
 
         if (z.id === "plate") {
-            if (!this.plate.hasCake) {
-                this.addEffect(cx, cy, "先等烤箱烤出蛋糕胚", "#7c5846");
-                return;
-            }
-            // Smart check: if any guest wants berry_cake and we have chopped berries, combine!
-            const wantsBerry = this.tables.some(t => t.guest?.state === "waiting" && t.guest.order === "berry_cake");
-            if (!this.plate.hasBerry && this.board.readyBerries > 0 && wantsBerry) {
-                this.board.readyBerries -= 1;
-                this.spawnFlyingItem("🍓", 202, 232, 304, 236, () => {
-                    this.plate.hasBerry = true;
-                    this.plate.bounce = 1.0;
-                });
-                this.spawnParticles(304, 234, "#fb7185", 9);
-                this.addEffect(304, 202, "合体成草莓蛋糕 🍓🍰", "#e11d48");
-                return;
-            }
-            // If no guest explicitly wants plain cake and we have berries, still allow combining when no plain cake needed
-            const wantsPlain = this.tables.some(t => t.guest?.state === "waiting" && t.guest.order === "cake");
-            if (!this.plate.hasBerry && this.board.readyBerries > 0 && !wantsPlain) {
-                this.board.readyBerries -= 1;
-                this.spawnFlyingItem("🍓", 202, 232, 304, 236, () => {
-                    this.plate.hasBerry = true;
-                    this.plate.bounce = 1.0;
-                });
-                this.addEffect(304, 202, "合体成草莓蛋糕 🍓🍰", "#e11d48");
+            const waitingOrders = this.tables.filter(t => t.guest?.state === "waiting").map(t => t.guest.order);
+            const wantsBerryCake = waitingOrders.includes("berry_cake");
+            const wantsParfait = waitingOrders.includes("berry_parfait");
+            const wantsPlainCake = waitingOrders.includes("cake");
+            const wantsBerryCup = waitingOrders.includes("berry_cup");
+
+            // 1) 空盘：如果有切好的草莓，直接装草莓上盘（用于做鲜切草莓杯或草莓芭菲）
+            if (!this.plate.hasCake && !this.plate.hasBerry && !this.plate.hasCoffee) {
+                if (this.board.readyBerries > 0) {
+                    this.board.readyBerries -= 1;
+                    this.spawnFlyingItem("🍓", 202, 232, 304, 236, () => {
+                        this.plate.hasBerry = true;
+                        this.plate.bounce = 1.0;
+                    });
+                    this.spawnParticles(304, 234, "#fb7185", 8);
+                    this.addEffect(304, 202, "装盘草莓 🍓", "#e11d48");
+                    return;
+                }
+                this.addEffect(cx, cy, "先切草莓或等烤箱烤出蛋糕胚", "#7c5846");
                 return;
             }
 
-            const dishId = this.plate.hasBerry ? "berry_cake" : "cake";
-            if (this.pushFinishedDish(dishId, 304, 234)) {
-                this.plate.hasCake = false;
-                this.plate.hasBerry = false;
+            // 2) 盘里只有草莓：若有人要草莓芭菲且咖啡好了，直接倒入拿铁合体
+            if (this.plate.hasBerry && !this.plate.hasCake && !this.plate.hasCoffee) {
+                if (wantsParfait && this.coffee.state === "ready" && !wantsBerryCup) {
+                    this.markHintSeen("combine_parfait");
+                    this.coffee.state = "empty";
+                    this.coffee.progress = 0;
+                    this.spawnFlyingItem("☕", 484, 196, 304, 236, () => {
+                        this.plate.hasCoffee = true;
+                        this.plate.bounce = 1.0;
+                    });
+                    this.spawnParticles(304, 234, "#c084fc", 9);
+                    this.addEffect(304, 202, "合体成草莓芭菲 🍨", "#9333ea");
+                    return;
+                }
+                if (this.pushFinishedDish("berry_cup", 304, 234)) {
+                    this.markHintSeen("plate_berry_cup");
+                    this.clearPlate();
+                }
+                return;
+            }
+
+            // 3) 盘里有蛋糕胚但没草莓：按需自动合体草莓蛋糕
+            if (this.plate.hasCake && !this.plate.hasBerry && this.board.readyBerries > 0) {
+                if (wantsBerryCake || !wantsPlainCake) {
+                    this.markHintSeen("combine_berry_cake");
+                    this.board.readyBerries -= 1;
+                    this.spawnFlyingItem("🍓", 202, 232, 304, 236, () => {
+                        this.plate.hasBerry = true;
+                        this.plate.bounce = 1.0;
+                    });
+                    this.spawnParticles(304, 234, "#fb7185", 9);
+                    this.addEffect(304, 202, "合体成草莓蛋糕 🎂", "#e11d48");
+                    return;
+                }
+            }
+
+            // 4) 端走当前成品
+            const dishId = this.getPlateDishId();
+            if (dishId && this.pushFinishedDish(dishId, 304, 234)) {
+                if (dishId === "cake") this.markHintSeen("plate_cake");
+                if (dishId === "berry_cake") this.markHintSeen("combine_berry_cake");
+                if (dishId === "berry_parfait") this.markHintSeen("combine_parfait");
+                this.clearPlate();
             }
             return;
         }
 
         if (z.id === "kitchen_pass") {
-            if (this.plate.hasCake) {
-                const dishId = this.plate.hasBerry ? "berry_cake" : "cake";
-                if (this.passWindow.length >= 3) {
-                    this.addEffect(cx, cy, "传菜窗满啦！", "#d97706");
+            const cap = this.getPassCapacity();
+            const dishId = this.getPlateDishId();
+            if (dishId) {
+                if (this.passWindow.length >= cap) {
+                    this.addEffect(cx, cy, `传菜窗满啦 (${cap}格)！`, "#d97706");
                     return;
                 }
-                this.plate.hasCake = false;
-                this.plate.hasBerry = false;
+                this.clearPlate();
                 this.spawnFlyingItem(DISHES[dishId].icon, 304, 234, 566, 206, () => {
                     this.passWindow.push(dishId);
                     this.updateHud();
                 });
                 this.addEffect(566, 174, `放上传菜窗 ${DISHES[dishId].icon}`, "#15803d");
-            } else if (this.tray.length > 0 && this.passWindow.length < 3) {
+            } else if (this.tray.length > 0 && this.passWindow.length < cap) {
                 const d = this.tray.pop();
                 this.passWindow.push(d);
                 this.addEffect(566, 174, `放到传菜窗 ${DISHES[d].icon}`, "#15803d");
@@ -730,7 +1045,8 @@ export class CatBakeryGame {
     }
 
     pushFinishedDish(dishId, fx, fy) {
-        if (this.hasUpgrade("conveyor") && this.passWindow.length < 3) {
+        const cap = this.getPassCapacity();
+        if (this.hasUpgrade("conveyor") && this.passWindow.length < cap) {
             this.spawnFlyingItem(DISHES[dishId].icon, fx, fy, 566, 206, () => {
                 this.passWindow.push(dishId);
                 this.updateHud();
@@ -745,7 +1061,7 @@ export class CatBakeryGame {
             this.updateHud();
             return true;
         }
-        if (this.passWindow.length < 3) {
+        if (this.passWindow.length < cap) {
             this.spawnFlyingItem(DISHES[dishId].icon, fx, fy, 566, 206, () => {
                 this.passWindow.push(dishId);
                 this.updateHud();
@@ -761,7 +1077,7 @@ export class CatBakeryGame {
         const g = table.guest;
         if (!g) return;
         g.state = "eating";
-        g.eatTimer = 2.2;
+        g.eatTimer = 2.0;
         g.servedDish = dishId;
         this.dayServed += 1;
         this.addEffect(table.x, table.y - 74, "太好吃啦！💗", "#e11d48");
@@ -777,9 +1093,12 @@ export class CatBakeryGame {
 
         const seatIdx = freeIndices[Math.floor(Math.random() * freeIndices.length)];
         const animal = GUEST_PROFILES[Math.floor(Math.random() * GUEST_PROFILES.length)];
-        const menu = this.progress.day === 1 ? ["cake", "berry_cake"] : ["cake", "berry_cake", "latte"];
+        const menu = this.getActiveMenu();
         const order = menu[Math.floor(Math.random() * menu.length)];
-        const maxPatience = Math.max(28, 44 - this.progress.day * 1.5);
+
+        const serverLv = this.getLevel("cat_server");
+        const patienceMult = serverLv >= 3 ? 1.4 : (serverLv === 2 ? 1.2 : 1.0);
+        const maxPatience = Math.max(28, 44 - this.progress.day * 1.4) * patienceMult;
 
         this.walkingGuests.push({
             mode: "in",
@@ -822,7 +1141,7 @@ export class CatBakeryGame {
         this.spawnTimer -= dt;
         if (this.spawnTimer <= 0) {
             this.spawnCustomer();
-            this.spawnTimer = Math.max(4.8, 8.2 - this.progress.day * 0.5);
+            this.spawnTimer = Math.max(4.4, 7.8 - this.progress.day * 0.45);
         }
 
         // Flying item tweens
@@ -849,7 +1168,7 @@ export class CatBakeryGame {
             const dx = w.tx - w.x;
             const dy = w.ty - w.y;
             const dist = Math.hypot(dx, dy);
-            const speed = 165 * dt;
+            const speed = 170 * dt;
             if (dist <= speed) {
                 if (w.mode === "in") {
                     this.tables[w.targetTable].guest = {
@@ -870,6 +1189,8 @@ export class CatBakeryGame {
         }
 
         // Seated guests
+        const cashierLv = this.getLevel("cat_cashier");
+        const tipMult = [1.0, 1.15, 1.3, 1.5][cashierLv] || 1.0;
         for (const t of this.tables) {
             const g = t.guest;
             if (!g) continue;
@@ -887,8 +1208,8 @@ export class CatBakeryGame {
                 g.eatTimer -= dt;
                 if (g.eatTimer <= 0) {
                     const price = DISHES[g.servedDish]?.price || 25;
-                    const tip = g.patience / g.maxPatience > 0.5 ? 6 : 0;
-                    t.coin += price + tip;
+                    const baseTip = g.patience / g.maxPatience > 0.5 ? 6 : 0;
+                    t.coin += Math.round((price + baseTip) * tipMult);
                     this.walkingGuests.push({
                         mode: "out", angry: false, animal: g.animal,
                         x: t.x, y: t.y, tx: -32, ty: 336
@@ -898,44 +1219,69 @@ export class CatBakeryGame {
             }
         }
 
-        // Ovens
-        const bakeSpeed = this.hasUpgrade("dual_oven") ? 0.42 : 0.25;
-        const noBurn = this.hasUpgrade("dual_oven");
-        for (const o of this.ovens) {
-            if (o.state === "baking") {
-                o.progress += dt * bakeSpeed;
-                if (o.progress >= 1) {
-                    o.progress = 1;
-                    o.state = "ready";
-                    o.burnTimer = 0;
+        // Ovens (3-tier speed: 3.6s -> 2.2s -> 1.2s + auto-plate at Lv.3)
+        const ovenLv = this.getLevel("oven");
+        if (ovenLv > 0) {
+            const bakeSpeed = [0, 1 / 3.6, 1 / 2.2, 1 / 1.2][ovenLv];
+            const noBurn = ovenLv >= 2;
+            const maxOvens = ovenLv >= 2 ? 2 : 1;
+            for (let i = 0; i < maxOvens; i++) {
+                const o = this.ovens[i];
+                if (o.state === "baking") {
+                    o.progress += dt * bakeSpeed;
+                    if (o.progress >= 1) {
+                        o.progress = 1;
+                        o.state = "ready";
+                        o.burnTimer = 0;
+                        // Lv.3 涡轮烤箱：若装盘台为空则自动出炉装盘
+                        if (ovenLv >= 3 && !this.plate.hasCake && !this.plate.hasCoffee) {
+                            o.state = "empty";
+                            o.progress = 0;
+                            this.plate.hasCake = true;
+                            this.plate.bounce = 1.0;
+                        }
+                    }
+                } else if (o.state === "ready" && !noBurn) {
+                    o.burnTimer += dt;
+                    if (o.burnTimer >= 10.0) o.state = "burnt";
                 }
-            } else if (o.state === "ready" && !noBurn) {
-                o.burnTimer += dt;
-                if (o.burnTimer >= 10.0) o.state = "burnt";
             }
         }
 
-        // Coffee
-        if (this.coffee.state === "brewing") {
-            this.coffee.progress += dt * 0.38;
-            if (this.coffee.progress >= 1) {
-                this.coffee.progress = 1;
-                this.coffee.state = "ready";
+        // Coffee machine (3-tier speed: 2.6s -> 1.5s -> 0.8s + auto-refill at Lv.3)
+        const coffeeLv = this.getLevel("coffee");
+        if (coffeeLv > 0) {
+            const brewSpeed = [0, 1 / 2.6, 1 / 1.5, 1 / 0.8][coffeeLv];
+            if (this.coffee.state === "brewing") {
+                this.coffee.progress += dt * brewSpeed;
+                if (this.coffee.progress >= 1) {
+                    this.coffee.progress = 1;
+                    this.coffee.state = "ready";
+                }
+            } else if (coffeeLv >= 3 && this.coffee.state === "empty") {
+                this.coffee.state = "brewing";
+                this.coffee.progress = 0;
             }
         }
 
-        // Automation
-        if (this.hasUpgrade("auto_chopper") && this.board.readyBerries < 4) {
+        // 1) Auto Chopper (Lv.1: 2.2s / Lv.2: 1.2s / Lv.3: 0.6s)
+        const chopLv = this.getLevel("auto_chopper");
+        if (chopLv > 0 && this.board.readyBerries < this.getMaxBerries()) {
+            const chopInterval = [0, 2.2, 1.2, 0.6][chopLv];
             this.autoTimers.chopper += dt;
-            if (this.autoTimers.chopper >= 4.0) {
+            if (this.autoTimers.chopper >= chopInterval) {
                 this.autoTimers.chopper = 0;
                 this.board.readyBerries += 1;
+                this.board.knifeAnim = 0.8;
                 if (this.scene === "kitchen") this.addEffect(202, 204, "自动切好 🍓", "#15803d");
             }
         }
-        if (this.hasUpgrade("cat_cashier")) {
+
+        // 2) Cat Cashier (Lv.1: 1.6s / Lv.2: 0.85s / Lv.3: 0.35s)
+        if (cashierLv > 0) {
+            const cashierInterval = [0, 1.6, 0.85, 0.35][cashierLv];
             this.autoTimers.cashier += dt;
-            if (this.autoTimers.cashier >= 1.2) {
+            if (this.autoTimers.cashier >= cashierInterval) {
                 this.autoTimers.cashier = 0;
                 for (const t of this.tables) {
                     if (t.coin > 0) {
@@ -950,37 +1296,47 @@ export class CatBakeryGame {
                 }
             }
         }
-        if (this.hasUpgrade("cat_prep")) {
-            this.autoTimers.prep += dt;
-            if (this.autoTimers.prep >= 2.2) {
-                this.autoTimers.prep = 0;
-                const maxOvens = this.hasUpgrade("dual_oven") ? 2 : 1;
-                const emptyOven = this.ovens.slice(0, maxOvens).find(o => o.state === "empty");
-                if (emptyOven) {
-                    emptyOven.state = "baking";
-                    emptyOven.progress = 0;
-                } else {
-                    const readyOven = this.ovens.slice(0, maxOvens).find(o => o.state === "ready");
-                    if (readyOven && !this.plate.hasCake) {
-                        readyOven.state = "empty";
-                        this.plate.hasCake = true;
-                    } else if (this.plate.hasCake && this.passWindow.length < 3) {
-                        const wantsBerry = this.tables.some(t => t.guest?.state === "waiting" && t.guest.order === "berry_cake");
-                        if (wantsBerry && !this.plate.hasBerry && this.board.readyBerries > 0) {
-                            this.board.readyBerries -= 1;
-                            this.plate.hasBerry = true;
-                        }
-                        const dish = this.plate.hasBerry ? "berry_cake" : "cake";
-                        this.passWindow.push(dish);
-                        this.plate.hasCake = false;
-                        this.plate.hasBerry = false;
-                    }
+
+        // 3) Smart Conveyor Lv.2+ auto-clears ready plate/coffee to pass window (1.0s / 0.45s)
+        const convLv = this.getLevel("conveyor");
+        const passCap = this.getPassCapacity();
+        if (convLv >= 2 && this.passWindow.length < passCap) {
+            const convInterval = convLv >= 3 ? 0.45 : 1.0;
+            this.autoTimers.conveyor += dt;
+            if (this.autoTimers.conveyor >= convInterval) {
+                this.autoTimers.conveyor = 0;
+                const waitingOrders = this.tables.filter(t => t.guest?.state === "waiting").map(t => t.guest.order);
+                const plateDish = this.getPlateDishId();
+                if (plateDish && waitingOrders.includes(plateDish)) {
+                    this.passWindow.push(plateDish);
+                    this.clearPlate();
+                    if (this.scene === "kitchen") this.addEffect(566, 174, `传送带送出 ${DISHES[plateDish].icon}`, "#0284c7");
+                } else if (this.coffee.state === "ready" && waitingOrders.includes("latte")) {
+                    this.passWindow.push("latte");
+                    this.coffee.state = "empty";
+                    this.coffee.progress = 0;
+                    if (this.scene === "kitchen") this.addEffect(566, 174, "传送带送出 ☕", "#0284c7");
                 }
             }
         }
-        if (this.hasUpgrade("cat_server")) {
+
+        // 4) Cat Prep (Lv.1: 2.4s / Lv.2: 1.3s / Lv.3: 0.65s) — supports all 5 recipes!
+        const prepLv = this.getLevel("cat_prep");
+        if (prepLv > 0) {
+            const prepInterval = [0, 2.4, 1.3, 0.65][prepLv];
+            this.autoTimers.prep += dt;
+            if (this.autoTimers.prep >= prepInterval) {
+                this.autoTimers.prep = 0;
+                this.runAutoPrepStep(passCap, ovenLv, coffeeLv);
+            }
+        }
+
+        // 5) Cat Server (Lv.1: 1.8s / Lv.2: 0.95s / Lv.3: 0.4s)
+        const serverLv = this.getLevel("cat_server");
+        if (serverLv > 0) {
+            const serverInterval = [0, 1.8, 0.95, 0.4][serverLv];
             this.autoTimers.server += dt;
-            if (this.autoTimers.server >= 1.5) {
+            if (this.autoTimers.server >= serverInterval) {
                 this.autoTimers.server = 0;
                 for (const t of this.tables) {
                     if (t.guest && t.guest.state === "waiting") {
@@ -995,21 +1351,90 @@ export class CatBakeryGame {
             }
         }
 
-        for (let i = this.effects.length - 1; i >= 0; i--) {
-            this.effects[i].y -= 30 * dt;
-            this.effects[i].life -= dt * 1.15;
-            if (this.effects[i].life <= 0) this.effects.splice(i, 1);
-        }
+        // Particles & floating texts
         for (let i = this.particles.length - 1; i >= 0; i--) {
             const p = this.particles[i];
             p.x += p.vx * dt;
             p.y += p.vy * dt;
-            p.vy += 130 * dt;
-            p.life -= dt * 1.6;
+            p.vy += 180 * dt;
+            p.life -= dt;
             if (p.life <= 0) this.particles.splice(i, 1);
+        }
+        for (let i = this.effects.length - 1; i >= 0; i--) {
+            this.effects[i].y -= 28 * dt;
+            this.effects[i].life -= dt * 1.1;
+            if (this.effects[i].life <= 0) this.effects.splice(i, 1);
         }
 
         if (this.tick % 10 === 0) this.updateHud();
+    }
+
+    runAutoPrepStep(passCap, ovenLv, coffeeLv) {
+        const waitingOrders = this.tables.filter(t => t.guest?.state === "waiting").map(t => t.guest.order);
+        const maxOvens = ovenLv >= 2 ? 2 : (ovenLv === 1 ? 1 : 0);
+
+        // 1. 优先把已完成且客人需要的盘中成品送上传菜窗
+        const plateDish = this.getPlateDishId();
+        if (plateDish && this.passWindow.length < passCap) {
+            if (plateDish === "cake" && waitingOrders.includes("berry_cake") && !waitingOrders.includes("cake") && this.board.readyBerries > 0) {
+                this.board.readyBerries -= 1;
+                this.plate.hasBerry = true;
+                return;
+            }
+            if (plateDish === "berry_cup" && waitingOrders.includes("berry_parfait") && !waitingOrders.includes("berry_cup") && this.coffee.state === "ready") {
+                this.coffee.state = "empty";
+                this.coffee.progress = 0;
+                this.plate.hasCoffee = true;
+                return;
+            }
+            this.passWindow.push(plateDish);
+            this.clearPlate();
+            return;
+        }
+
+        // 2. 咖啡机好了且需要拿铁，直接送传菜窗
+        if (coffeeLv > 0 && this.coffee.state === "ready" && waitingOrders.includes("latte") && this.passWindow.length < passCap) {
+            this.passWindow.push("latte");
+            this.coffee.state = "empty";
+            this.coffee.progress = 0;
+            return;
+        }
+
+        // 3. 烤箱烤好则出炉到空盘
+        if (maxOvens > 0 && !this.plate.hasCake && !this.plate.hasCoffee) {
+            const readyOven = this.ovens.slice(0, maxOvens).find(o => o.state === "ready");
+            if (readyOven) {
+                readyOven.state = "empty";
+                readyOven.progress = 0;
+                this.plate.hasCake = true;
+                return;
+            }
+        }
+
+        // 4. 空盘按需放草莓（草莓杯或草莓芭菲）
+        if (!this.plate.hasCake && !this.plate.hasBerry && !this.plate.hasCoffee && this.board.readyBerries > 0) {
+            if (waitingOrders.includes("berry_cup") || waitingOrders.includes("berry_parfait")) {
+                this.board.readyBerries -= 1;
+                this.plate.hasBerry = true;
+                return;
+            }
+        }
+
+        // 5. 空烤箱自动放面糊
+        if (maxOvens > 0 && (waitingOrders.includes("cake") || waitingOrders.includes("berry_cake"))) {
+            const emptyOven = this.ovens.slice(0, maxOvens).find(o => o.state === "empty");
+            if (emptyOven) {
+                emptyOven.state = "baking";
+                emptyOven.progress = 0;
+                return;
+            }
+        }
+
+        // 6. 空咖啡机自动萃取
+        if (coffeeLv > 0 && this.coffee.state === "empty" && (waitingOrders.includes("latte") || waitingOrders.includes("berry_parfait"))) {
+            this.coffee.state = "brewing";
+            this.coffee.progress = 0;
+        }
     }
 
     updateHud() {
@@ -1079,11 +1504,12 @@ export class CatBakeryGame {
     drawRingProgress(ctx, cx, cy, r, pct, color = "#22c55e") {
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(255, 250, 244, 0.9)";
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
         ctx.fill();
-        ctx.strokeStyle = "rgba(92, 61, 46, 0.2)";
+        ctx.strokeStyle = "#e2e8f0";
         ctx.lineWidth = 4;
         ctx.stroke();
+
         ctx.beginPath();
         ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, pct));
         ctx.strokeStyle = color;
@@ -1091,78 +1517,90 @@ export class CatBakeryGame {
         ctx.stroke();
     }
 
-    drawSteam(ctx, cx, cy, dark = false) {
-        ctx.fillStyle = dark ? "rgba(51, 65, 85, 0.45)" : "rgba(255, 255, 255, 0.65)";
+    drawSteam(ctx, x, y, dark = false) {
+        ctx.save();
+        ctx.strokeStyle = dark ? "rgba(71, 85, 105, 0.72)" : "rgba(255, 255, 255, 0.8)";
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = "round";
         for (let i = 0; i < 3; i++) {
-            const offset = (this.tick * 0.85 + i * 16) % 36;
-            const sx = cx + Math.sin(this.tick * 0.08 + i * 2) * 8 + (i - 1) * 7;
-            const sy = cy - offset;
+            const ox = x - 12 + i * 12;
+            const wave = Math.sin(this.tick * 0.12 + i * 1.4) * 5;
+            const lift = ((this.tick * 0.7 + i * 9) % 24);
+            ctx.globalAlpha = Math.max(0, 1 - lift / 24);
             ctx.beginPath();
-            ctx.arc(sx, sy, 4 + offset * 0.12, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.moveTo(ox, y - lift);
+            ctx.quadraticCurveTo(ox + wave, y - 9 - lift, ox - wave * 0.5, y - 18 - lift);
+            ctx.stroke();
         }
+        ctx.restore();
     }
 
-    drawStationTag(ctx, x, y, text) {
+    drawStationTag(ctx, cx, y, text, locked = false) {
         ctx.font = "bold 11px -apple-system, sans-serif";
-        const tw = ctx.measureText(text).width + 14;
-        this.drawPill(ctx, x - tw / 2, y, tw, 20, "rgba(255, 250, 242, 0.86)", "rgba(139, 94, 60, 0.45)");
-        ctx.fillStyle = "#5c3d2e";
-        ctx.fillText(text, x - tw / 2 + 7, y + 14);
+        const tw = ctx.measureText(text).width + 16;
+        this.drawPill(
+            ctx, cx - tw / 2, y, tw, 20,
+            locked ? "rgba(71, 85, 105, 0.88)" : "rgba(62, 38, 22, 0.78)",
+            locked ? "rgba(203, 213, 225, 0.6)" : "rgba(255, 232, 204, 0.6)"
+        );
+        ctx.fillStyle = locked ? "#e2e8f0" : "#fffaf0";
+        ctx.fillText(text, cx - tw / 2 + 8, y + 14);
     }
 
     renderCanvas() {
-        if (!this.ctx) return;
         const ctx = this.ctx;
+        if (!ctx) return;
         ctx.clearRect(0, 0, W, H);
 
-        if (this.scene === "dining") {
-            this.renderDining(ctx);
-        } else {
-            this.renderKitchen(ctx);
+        if (this.scene === "dining") this.renderDining(ctx);
+        else this.renderKitchen(ctx);
+
+        // Hover glow highlight
+        if (this.hoverZone && this.phase === "playing") {
+            const z = this.hoverZone;
+            ctx.save();
+            ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+            ctx.strokeStyle = "rgba(255, 245, 220, 0.92)";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.roundRect(z.x, z.y, z.w, z.h, 12);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
         }
 
-        // Smart bouncing next-step pointer!
+        // One-time smart bouncing step pointer
         if (this.phase === "playing") {
             const hint = this.getSmartHint();
             if (hint) {
-                const z = this.getZones().find(item => item.id === hint.zoneId);
-                if (z) {
-                    const bob = Math.sin(this.tick * 0.14) * 5;
-                    const cx = z.x + z.w / 2;
-                    const by = Math.max(12, z.y - 26 + bob);
+                const targetZone = this.getZones().find(z => z.id === hint.zoneId);
+                if (targetZone) {
+                    const bob = Math.sin(this.tick * 0.16) * 5;
+                    const cx = targetZone.x + targetZone.w / 2;
+                    const py = Math.max(12, targetZone.y - 26 + bob);
                     ctx.font = "bold 12px -apple-system, sans-serif";
                     const tw = ctx.measureText(hint.text).width + 20;
-                    const bx = Math.max(10, Math.min(W - tw - 10, cx - tw / 2));
-                    this.drawPill(ctx, bx, by, tw, 24, "#e76f8e", "#fff");
-                    ctx.fillStyle = "#fff";
-                    ctx.fillText(hint.text, bx + 10, by + 16);
+                    const px = Math.max(8, Math.min(W - tw - 8, cx - tw / 2));
+                    this.drawPill(ctx, px, py, tw, 24, "#fff1f2", "#e11d48");
+                    ctx.fillStyle = "#be123c";
+                    ctx.fillText(hint.text, px + 10, py + 16);
                 }
             }
         }
 
-        // Subtle warm glow on hover
-        if (this.hoverZone && this.phase === "playing") {
-            const z = this.hoverZone;
-            const cx = z.x + z.w / 2;
-            const cy = z.y + z.h / 2;
-            const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, Math.max(z.w, z.h) * 0.65);
-            g.addColorStop(0, "rgba(255, 244, 196, 0.34)");
-            g.addColorStop(1, "rgba(255, 244, 196, 0)");
-            ctx.fillStyle = g;
-            ctx.fillRect(z.x - 16, z.y - 16, z.w + 32, z.h + 32);
-        }
-
         // Click ripples
         for (const r of this.ripples) {
-            ctx.strokeStyle = `rgba(254, 240, 138, ${r.alpha})`;
-            ctx.lineWidth = 2;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, r.alpha);
+            ctx.strokeStyle = "#fffbeb";
+            ctx.lineWidth = 2.5;
             ctx.beginPath();
             ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
             ctx.stroke();
+            ctx.restore();
         }
 
-        // Parabolic flying items (real Overcooked/Shawarma tactile feedback!)
+        // Parabolic flying food & coins
         ctx.font = "28px sans-serif";
         for (const f of this.flyingItems) {
             const t = Math.min(1, f.t);
@@ -1195,7 +1633,6 @@ export class CatBakeryGame {
             ctx.restore();
         }
 
-        // Smooth scene transition fade
         if (this.sceneFade > 0) {
             ctx.fillStyle = `rgba(255, 248, 238, ${this.sceneFade.toFixed(2)})`;
             ctx.fillRect(0, 0, W, H);
@@ -1209,33 +1646,36 @@ export class CatBakeryGame {
 
         this.drawStationTag(ctx, 660, 146, "🚪 去后厨 →");
 
-        if (this.hasUpgrade("conveyor")) {
+        const convLv = this.getLevel("conveyor");
+        if (convLv > 0) {
             ctx.fillStyle = "rgba(71, 85, 105, 0.78)";
             ctx.beginPath();
-            ctx.roundRect(422, 230, 152, 12, 6);
+            ctx.roundRect(418, 230, 164, 12, 6);
             ctx.fill();
             ctx.fillStyle = "#e2e8f0";
-            const shift = (this.tick * 2) % 18;
-            for (let cx = 428 + shift; cx < 566; cx += 18) ctx.fillRect(cx, 233, 6, 6);
+            const spd = convLv * 2;
+            const shift = (this.tick * spd) % 18;
+            for (let cx = 424 + shift; cx < 576; cx += 18) ctx.fillRect(cx, 233, 6, 6);
         }
 
         this.passWindow.forEach((dish, i) => {
-            const dx = 448 + i * 44;
+            const dx = 426 + i * 28;
             const dy = 228;
             ctx.fillStyle = "rgba(255,255,255,0.92)";
             ctx.beginPath();
-            ctx.ellipse(dx + 12, dy + 4, 18, 7, 0, 0, Math.PI * 2);
+            ctx.ellipse(dx + 10, dy + 4, 15, 6, 0, 0, Math.PI * 2);
             ctx.fill();
-            ctx.font = "26px sans-serif";
+            ctx.font = "22px sans-serif";
             ctx.fillText(DISHES[dish].icon, dx - 2, dy + 4);
         });
 
         if (this.hasUpgrade("cat_cashier")) {
-            this.drawCatSprite(ctx, "pudding", 456, 224, 58, Math.sin(this.tick * 0.1) * 1.5);
+            this.drawCatSprite(ctx, "pudding", 456, 224, 58, Math.sin(this.tick * 0.12) * 1.8);
         }
         if (this.hasUpgrade("cat_server")) {
-            const sx = 280 + Math.sin(this.tick * 0.03) * 150;
-            this.drawCatSprite(ctx, "sesame", sx, 386, 66, Math.abs(Math.sin(this.tick * 0.2)) * -5);
+            const serverSpd = 0.025 + this.getLevel("cat_server") * 0.015;
+            const sx = 280 + Math.sin(this.tick * serverSpd) * 150;
+            this.drawCatSprite(ctx, "sesame", sx, 386, 66, Math.abs(Math.sin(this.tick * 0.22)) * -5);
         }
 
         for (const t of this.tables) {
@@ -1247,7 +1687,7 @@ export class CatBakeryGame {
                 if (g.state === "waiting") {
                     this.drawPill(ctx, t.x - 38, t.y - 134, 76, 36, "rgba(255, 252, 248, 0.96)", "#e8b490");
                     ctx.font = "20px sans-serif";
-                    ctx.fillText(DISHES[g.order].icon, t.x - 14, t.y - 112);
+                    ctx.fillText(DISHES[g.order].icon, t.x - 10, t.y - 112);
 
                     const pct = Math.max(0, g.patience / g.maxPatience);
                     ctx.fillStyle = "#e2e8f0";
@@ -1257,7 +1697,7 @@ export class CatBakeryGame {
                 } else if (g.state === "eating") {
                     this.drawPill(ctx, t.x - 30, t.y - 126, 60, 28, "rgba(255, 241, 242, 0.95)", "#fda4af");
                     ctx.font = "18px sans-serif";
-                    ctx.fillText(`${DISHES[g.servedDish].icon}💗`, t.x - 22, t.y - 106);
+                    ctx.fillText(`${DISHES[g.servedDish].icon}💗`, t.x - 20, t.y - 106);
                 }
             }
 
@@ -1286,21 +1726,23 @@ export class CatBakeryGame {
         if (bg && bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0, W, H);
         else { ctx.fillStyle = "#f9ecdc"; ctx.fillRect(0, 0, W, H); }
 
-        // Clean, unobtrusive wooden labels so kitchen is crystal clear at a glance!
-        this.drawStationTag(ctx, 74, 198, "① 面糊");
+        const ovenLv = this.getLevel("oven");
+        const coffeeLv = this.getLevel("coffee");
+
+        this.drawStationTag(ctx, 74, 198, ovenLv > 0 ? "① 面糊" : "🔒 ① 面糊", ovenLv === 0);
         this.drawStationTag(ctx, 74, 336, "② 草莓");
         this.drawStationTag(ctx, 200, 278, "③ 切草莓案板");
         this.drawStationTag(ctx, 304, 278, "④ 装盘台");
-        this.drawStationTag(ctx, 402, 308, this.hasUpgrade("dual_oven") ? "⑤ 双槽快烤炉" : "⑤ 烤箱");
-        this.drawStationTag(ctx, 485, 232, "⑥ 咖啡机");
-        this.drawStationTag(ctx, 568, 250, "⑦ 传菜窗");
+        this.drawStationTag(ctx, 402, 308, ovenLv > 0 ? `⑤ 烤箱 Lv.${ovenLv}` : "🔒 商店解锁烤箱", ovenLv === 0);
+        this.drawStationTag(ctx, 485, 232, coffeeLv > 0 ? `⑥ 咖啡机 Lv.${coffeeLv}` : "🔒 解锁咖啡机", coffeeLv === 0);
+        this.drawStationTag(ctx, 568, 250, `⑦ 传菜窗 (${this.passWindow.length}/${this.getPassCapacity()})`);
         this.drawStationTag(ctx, 664, 54, "← 回餐厅");
 
         if (this.hasUpgrade("cat_prep")) {
-            this.drawCatSprite(ctx, "mochi", 268, 214, 62, Math.sin(this.tick * 0.1) * 2);
+            this.drawCatSprite(ctx, "mochi", 268, 214, 62, Math.sin(this.tick * 0.12) * 2);
         }
 
-        // Chopping board live state + animated chopping knife!
+        // Chopping board
         if (this.board.hasBerry) {
             ctx.font = "28px sans-serif";
             ctx.fillText("🍓", 186, 244);
@@ -1324,45 +1766,62 @@ export class CatBakeryGame {
             ctx.fillText(`切好🍓 ×${this.board.readyBerries}`, 174, 196);
         }
 
-        // Assembly plate with landing bounce
-        if (this.plate.hasCake) {
+        // Assembly plate
+        const plateDish = this.getPlateDishId();
+        if (plateDish) {
             const lift = Math.sin(this.plate.bounce * Math.PI) * 10;
             ctx.fillStyle = "rgba(255,255,255,0.94)";
             ctx.beginPath();
             ctx.ellipse(304, 244, 24, 9, 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.font = "28px sans-serif";
-            ctx.fillText(this.plate.hasBerry ? "🍓🍰" : "🍰", this.plate.hasBerry ? 280 : 290, 244 - lift);
+            ctx.fillText(DISHES[plateDish].icon, 290, 244 - lift);
         }
 
-        // Ovens
-        const maxOvens = this.hasUpgrade("dual_oven") ? 2 : 1;
-        for (let i = 0; i < maxOvens; i++) {
-            const o = this.ovens[i];
-            const ox = maxOvens === 2 ? (384 + i * 36) : 402;
-            const oy = 258;
-            if (o.state === "baking") {
-                ctx.fillStyle = "rgba(251, 146, 60, 0.36)";
-                ctx.beginPath();
-                ctx.arc(ox, oy, 22, 0, Math.PI * 2);
-                ctx.fill();
-                this.drawRingProgress(ctx, ox, oy, 15, o.progress, "#f97316");
-                this.drawSteam(ctx, ox, oy - 36, false);
-            } else if (o.state === "ready") {
-                this.drawRingProgress(ctx, ox, oy, 15, 1, "#22c55e");
-                ctx.font = "18px sans-serif";
-                ctx.fillText("🍰", ox - 9, oy + 6);
-                this.drawSteam(ctx, ox, oy - 36, false);
-            } else if (o.state === "burnt") {
-                this.drawRingProgress(ctx, ox, oy, 15, 1, "#475569");
-                ctx.font = "16px sans-serif";
-                ctx.fillText("💨", ox - 8, oy + 6);
-                this.drawSteam(ctx, ox, oy - 36, true);
+        // Ovens (locked badge if Lv.0)
+        if (ovenLv === 0) {
+            ctx.fillStyle = "rgba(30, 41, 59, 0.52)";
+            ctx.beginPath();
+            ctx.roundRect(366, 212, 72, 78, 10);
+            ctx.fill();
+            ctx.font = "26px sans-serif";
+            ctx.fillText("🔒", 388, 260);
+        } else {
+            const maxOvens = ovenLv >= 2 ? 2 : 1;
+            for (let i = 0; i < maxOvens; i++) {
+                const o = this.ovens[i];
+                const ox = maxOvens === 2 ? (384 + i * 36) : 402;
+                const oy = 258;
+                if (o.state === "baking") {
+                    ctx.fillStyle = "rgba(251, 146, 60, 0.36)";
+                    ctx.beginPath();
+                    ctx.arc(ox, oy, 22, 0, Math.PI * 2);
+                    ctx.fill();
+                    this.drawRingProgress(ctx, ox, oy, 15, o.progress, "#f97316");
+                    this.drawSteam(ctx, ox, oy - 36, false);
+                } else if (o.state === "ready") {
+                    this.drawRingProgress(ctx, ox, oy, 15, 1, "#22c55e");
+                    ctx.font = "18px sans-serif";
+                    ctx.fillText("🍰", ox - 9, oy + 6);
+                    this.drawSteam(ctx, ox, oy - 36, false);
+                } else if (o.state === "burnt") {
+                    this.drawRingProgress(ctx, ox, oy, 15, 1, "#475569");
+                    ctx.font = "16px sans-serif";
+                    ctx.fillText("💨", ox - 8, oy + 6);
+                    this.drawSteam(ctx, ox, oy - 36, true);
+                }
             }
         }
 
-        // Coffee machine
-        if (this.coffee.state === "brewing") {
+        // Coffee machine (locked badge if Lv.0)
+        if (coffeeLv === 0) {
+            ctx.fillStyle = "rgba(30, 41, 59, 0.52)";
+            ctx.beginPath();
+            ctx.roundRect(452, 166, 66, 56, 10);
+            ctx.fill();
+            ctx.font = "24px sans-serif";
+            ctx.fillText("🔒", 472, 204);
+        } else if (this.coffee.state === "brewing") {
             this.drawRingProgress(ctx, 484, 196, 14, this.coffee.progress, "#92400e");
             this.drawSteam(ctx, 484, 166, false);
         } else if (this.coffee.state === "ready") {
@@ -1376,12 +1835,12 @@ export class CatBakeryGame {
         if (this.hasUpgrade("conveyor")) {
             ctx.fillStyle = "rgba(71, 85, 105, 0.78)";
             ctx.beginPath();
-            ctx.roundRect(536, 214, 70, 10, 5);
+            ctx.roundRect(534, 214, 74, 10, 5);
             ctx.fill();
         }
         this.passWindow.forEach((d, i) => {
-            ctx.font = "24px sans-serif";
-            ctx.fillText(DISHES[d].icon, 536 + i * 24, 214);
+            ctx.font = "20px sans-serif";
+            ctx.fillText(DISHES[d].icon, 534 + (i % 3) * 24, 212 - Math.floor(i / 3) * 24);
         });
     }
 }
