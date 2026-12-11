@@ -2092,10 +2092,82 @@ body {
     color: #5c3d2e;
 }
 
-.kitchen-radar {
+.kitchen-bottom-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.kitchen-quick-tip {
     font-size: 12px;
-    color: #b83b5e;
+    color: #8f6b58;
+}
+
+.kitchen-orders-bar {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-height: 44px;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+    background: #fffaf5;
+    border: 1px solid #f0dfd2;
+    border-radius: 10px;
+}
+
+.ko-empty {
+    display: flex;
+    align-items: center;
+    font-size: 12px;
+    color: #8f6b58;
+}
+
+.ko-ticket {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 5px 10px;
+    background: #ffffff;
+    border: 1.5px solid #f2c6a0;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(92, 61, 46, 0.06);
+}
+
+.ko-ticket.urgent {
+    border-color: #ef4444;
+    background: #fef2f2;
+    animation: ko-pulse 1s ease-in-out infinite;
+}
+
+@keyframes ko-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.28); }
+    50% { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.12); }
+}
+
+.ko-dish {
+    font-size: 12px;
+    color: #5c3d2e;
+}
+
+.ko-formula {
+    font-size: 11px;
+    color: #b45309;
     font-weight: 600;
+}
+
+.ks-recipe-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+    background: #fff;
+    border: 1px solid #f0dfd2;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: #5c3d2e;
 }
 
 .profile-hero {

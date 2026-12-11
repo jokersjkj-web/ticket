@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>票据管家 · 发票数量进出管理</title>
-    <link rel="stylesheet" href="./assets/styles.css?v=20261211c">
+    <link rel="stylesheet" href="./assets/styles.css?v=20261211d">
 </head>
 <body>
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -184,6 +184,11 @@
                         </div>
                     </div>
 
+                    <!-- 顶部实时订单与配方条 -->
+                    <div id="kitchen-orders-bar" class="kitchen-orders-bar">
+                        <span class="ko-empty">✨ 正在等待下一位小动物进店…</span>
+                    </div>
+
                     <div class="kitchen-canvas-wrap">
                         <canvas id="kitchen-canvas" width="720" height="405" class="kitchen-canvas"></canvas>
 
@@ -229,7 +234,10 @@
 
                     <div class="kitchen-bottom-bar">
                         <div class="kitchen-tray-pill">🍽️ 手中托盘：<strong id="kitchen-tray">空托盘</strong></div>
-                        <div id="kitchen-radar" class="kitchen-radar">点击右侧木门可随时进后厨制作</div>
+                        <div class="kitchen-bottom-actions">
+                            <span class="kitchen-quick-tip">💡 跟着画面中跳动的 👇 气泡点击操作</span>
+                            <button type="button" id="btn-clear-tray" class="btn btn-xs btn-ghost">🗑️ 清空托盘</button>
+                        </div>
                     </div>
                 </section>
 
@@ -539,6 +547,6 @@
         </div>
     </div>
 
-    <script type="module" src="./assets/app.js?v=20261211c"></script>
+    <script type="module" src="./assets/app.js?v=20261211d"></script>
 </body>
 </html>
